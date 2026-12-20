@@ -7,7 +7,7 @@ Your Strava activities in your own database, with statistics, gear history and a
 | [`api/`](api) | .NET 10 API (clean architecture): logs in with Strava, syncs activities into PostgreSQL, serves statistics |
 | [`ui/`](ui) | React + Vite web app |
 | [`infra/`](infra) | Kubernetes manifests and server scripts; see [infra/README.md](infra/README.md) |
-| [`.github/workflows/`](.github/workflows) | CI on every push (build and typecheck; deploying is done from your machine) |
+| [`.github/workflows/`](.github/workflows) | CI on every push and PR (version check, build and typecheck; deploying is done from your machine) |
 
 Strava is only ever called by the API's sync jobs. The pages read what's already in the database.
 
