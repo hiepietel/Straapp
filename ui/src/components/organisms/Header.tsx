@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { BarChart3, Bike, CalendarDays, Cpu, Flame, ListChecks, LogOut, Menu, PieChart, UserRound, X } from "lucide-react";
+import { BarChart3, Bike, CalendarDays, Cpu, ExternalLink, Flame, ListChecks, LogOut, Menu, PieChart, UserRound, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Avatar from "../atoms/Avatar";
 import { CALENDAR_HREF, DEVICES_HREF, GEAR_HREF, HEATMAP_HREF, INSIGHTS_HREF, LIST_HREF, PROFILE_HREF, STATISTICS_HREF } from "../../hooks/useRoute";
@@ -32,8 +32,11 @@ const LINKS: readonly NavLink[] = [
   { href: PROFILE_HREF, label: "Profile", icon: UserRound, matches: ["profile"] },
 ];
 
-// The app-wide top bar: a hamburger that opens the navigation drawer, the app name, and the
-// athlete. Sticky and compact, so it stays on screen without costing much height.
+/** The project's backlog (GitHub Issues), linked from the top bar. */
+const BACKLOG_URL = "https://github.com/hiepietel/Straapp/issues";
+
+// The app-wide top bar: a hamburger that opens the navigation drawer, the app name, a link to the
+// backlog, and the athlete. Sticky and compact, so it stays on screen without costing much height.
 export default function Header({ athlete, route, onLogout }: HeaderProps) {
   const [open, setOpen] = useState(false);
   const drawerId = useId();
@@ -84,14 +87,26 @@ export default function Header({ athlete, route, onLogout }: HeaderProps) {
             </a>
           </div>
 
-          <a
-            href={PROFILE_HREF}
-            className="flex items-center gap-2 rounded-full py-1 pr-3 pl-1 text-sm font-semibold hover:bg-chalk"
-            aria-label={`View profile: ${name}`}
-          >
-            <Avatar src={athlete?.profileUrl} name={name} className="size-8 text-xs" />
-            <span className="hidden sm:inline">{name}</span>
-          </a>
+          <div className="flex items-center gap-1">
+            <a
+              href={BACKLOG_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 rounded-md px-2 py-2 text-sm font-semibold text-mute hover:bg-chalk hover:text-ink"
+              aria-label="Backlog (GitHub Issues, opens in a new tab)"
+            >
+              <ExternalLink className="size-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Backlog</span>
+            </a>
+            <a
+              href={PROFILE_HREF}
+              className="flex items-center gap-2 rounded-full py-1 pr-3 pl-1 text-sm font-semibold hover:bg-chalk"
+              aria-label={`View profile: ${name}`}
+            >
+              <Avatar src={athlete?.profileUrl} name={name} className="size-8 text-xs" />
+              <span className="hidden sm:inline">{name}</span>
+            </a>
+          </div>
         </div>
       </header>
 

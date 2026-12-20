@@ -9,10 +9,13 @@ import CalendarPage from "./components/pages/CalendarPage";
 import HeatmapPage from "./components/pages/HeatmapPage";
 import InsightsPage from "./components/pages/InsightsPage";
 import Header from "./components/organisms/Header";
+import VersionFooter from "./components/molecules/VersionFooter";
 import { useAthlete } from "./hooks/useAthlete";
 import LoginPage from "./components/pages/LoginPage";
 import { useAuth } from "./hooks/useAuth";
 import { useRoute } from "./hooks/useRoute";
+import { useApiVersion } from "./hooks/useApiVersion";
+import { uiVersion } from "./services/versionApi";
 
 interface ScreensProps {
   onLogout?: (() => void) | undefined;
@@ -22,6 +25,7 @@ interface ScreensProps {
 function Screens({ onLogout }: ScreensProps) {
   const route = useRoute();
   const athlete = useAthlete();
+  const apiVersion = useApiVersion();
   const onList = route.name === "list";
 
   // The list stays mounted (hidden) while you look at an activity, so going back keeps
@@ -65,6 +69,7 @@ function Screens({ onLogout }: ScreensProps) {
       {route.name === "calendar" && <CalendarPage />}
       {route.name === "heatmap" && <HeatmapPage />}
       {route.name === "insights" && <InsightsPage />}
+      <VersionFooter ui={uiVersion} api={apiVersion} />
     </>
   );
 }
