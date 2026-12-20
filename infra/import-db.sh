@@ -6,6 +6,9 @@
 #
 #   ./infra/import-db.sh root@your-server        # or: STRAAPP_SERVER=root@your-server ./infra/import-db.sh
 #
+# On minikube it uses Straapp's own profile, STRAAPP_MINIKUBE_PROFILE (default straapp), and its kubectl
+# context, never the default profile or the current context.
+#
 # Reads the local database with pg_dump (found on PATH or under C:\Program Files\PostgreSQL). Where it is:
 #   LOCAL_DB="host=localhost port=5432 user=postgres dbname=straapp"   (the default)
 #   PGPASSWORD=...                                                     (or it asks)
@@ -17,6 +20,8 @@ SERVER="${1:-${STRAAPP_SERVER:-}}"
 [[ -n "$SERVER" ]] || { echo "usage: import-db.sh <user@server>   (or set STRAAPP_SERVER)" >&2; exit 1; }
 SSH_OPTS=(${SSH_OPTS:-})
 LOCAL_DB="${LOCAL_DB:-host=localhost port=5432 user=postgres dbname=straapp}"
+PROFILE="${STRAAPP_MINIKUBE_PROFILE:-straapp}"
+[[ "$PROFILE" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || { echo "Not a valid minikube profile name: $PROFILE" >&2; exit 1; }
 
 PG_DUMP="$(command -v pg_dump || ls -d /c/Program\ Files/PostgreSQL/*/bin/pg_dump.exe 2>/dev/null | sort -V | tail -1 || true)"
 [[ -n "$PG_DUMP" ]] || { echo "pg_dump not found; install PostgreSQL's client tools or put them on PATH." >&2; exit 1; }
@@ -37,7 +42,7 @@ echo "==> Restoring on $SERVER"
 ssh "${SSH_OPTS[@]}" "$SERVER" '
   set -e
   if command -v k3s >/dev/null; then k() { $([ "$(id -u)" -eq 0 ] || echo sudo) k3s kubectl "$@"; }
-  else k() { minikube kubectl -- "$@"; }; fi
+  else k() { minikube -p '"$PROFILE"' kubectl -- --context '"$PROFILE"' "$@"; }; fi
   k -n straapp scale deploy/straapp-api --replicas=0
   k -n straapp wait --for=delete pod -l app.kubernetes.io/name=straapp-api --timeout=2m || true
   k -n straapp exec statefulset/straapp-postgres -- sh -c \

@@ -5,13 +5,18 @@
 #
 # Run on the server as root, or anyone with kubectl access (on minikube, the user that runs it):
 #   ./create-secrets.sh
+# On minikube (no k3s) it uses Straapp's own profile, STRAAPP_MINIKUBE_PROFILE (default straapp), and its
+# kubectl context, never the default profile or the current context.
 # Existing secrets are kept unless you pass --replace: changing the database password of a running
 # database locks the app out, so it is never replaced silently.
 set -euo pipefail
 
 NS=straapp
-# On minikube there may be no kubectl of its own; minikube brings one.
-command -v kubectl >/dev/null || kubectl() { minikube kubectl -- "$@"; }
+PROFILE="${STRAAPP_MINIKUBE_PROFILE:-straapp}"
+if ! command -v k3s >/dev/null; then
+  # Minikube brings its own kubectl.
+  kubectl() { minikube -p "$PROFILE" kubectl -- --context "$PROFILE" "$@"; }
+fi
 REPLACE="${1:-}"
 
 kubectl get namespace "$NS" &>/dev/null || kubectl create namespace "$NS"
