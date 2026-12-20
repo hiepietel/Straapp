@@ -16,7 +16,7 @@ else has access to the server, and there is no image registry.
    local pg_dump → ssh → pg_restore  ─────►       └─ nightly pg_dump → straapp-backups volume
 ```
 
-GitHub only runs CI (build and typecheck); it never touches the server.
+GitHub only runs CI (version check, build and typecheck); it never touches the server.
 
 | Path | What |
 | --- | --- |
@@ -30,6 +30,8 @@ GitHub only runs CI (build and typecheck); it never touches the server.
 | `k8s/cluster/` | The Let's Encrypt issuer, applied once by `bootstrap.sh` |
 | `server/bootstrap.sh` | One-time server setup: k3s, cert-manager, the Let's Encrypt issuer |
 | `server/create-secrets.sh` | Creates the app's secrets in the cluster (never in git) |
+| `scripts/version/` | `bump-version.sh` raises `VERSION`, `check-version.sh` checks it (CI and the pre-push hook) |
+| `install-hooks.sh`, `hooks/pre-push.sh` | Optional git hook: a push to `main` or `develop` must raise `VERSION` |
 
 ## First-time setup
 
@@ -152,7 +154,14 @@ Then log in on the web app. About a minute later the sync starts and fetches onl
 ## Day to day
 
 **Deploying a change:** commit it, then `./infra/deploy.sh root@<server>`. Each deploy is tagged with
-the commit (uncommitted changes get a `-dirty-<time>` tag), so Kubernetes always sees a new image.
+the version from `VERSION` and the commit, e.g. `0.4.0-3b5a265` (uncommitted changes add a `-dirty-<time>`
+suffix), so Kubernetes always sees a new image. `deploy.sh` warns, but goes on, when you deploy from a
+branch other than `main` or with uncommitted changes.
+
+**Which version is running:** `curl https://<your domain>/api/version` (no login needed) answers e.g.
+`{"version":"0.4.0","commit":"3b5a265","builtAt":"2026-12-20T10:15:30+00:00"}`; `deploy.sh` prints the
+command at the end. The images get the version as build arguments (`APP_VERSION`, `GIT_COMMIT`,
+`BUILD_TIMESTAMP`); an image built without them reports `0.0.0`.
 
 **Rolling back:** check out the older commit and deploy it: `git checkout <sha> && ./infra/deploy.sh
 root@<server>`, then `git checkout main`.
@@ -171,6 +180,28 @@ sudo k3s crictl rmi --prune                         # free disk from old images 
 
 **Every API restart ends the Strava session**, including each deploy: the API keeps it in memory. Log in
 again on the web app; the scheduled sync resumes about a minute later.
+
+## Optional pre-push hook (version check)
+
+CI fails a push to `main` or `develop` (and a PR to `main`) that doesn't raise `VERSION`; a PR to
+`develop` only needs a consistent version (the reviewer bumps it before merging). To catch that before it leaves your
+machine, install the optional git hook once per clone (Git Bash, WSL or Linux):
+
+```bash
+bash infra/install-hooks.sh              # writes .git/hooks/pre-push
+bash infra/install-hooks.sh --uninstall  # removes it again
+```
+
+Nothing installs it automatically. The script writes only `.git/hooks/pre-push` and does not change
+`core.hooksPath` or any other git setting; it won't overwrite (or remove) a pre-push hook it didn't
+install unless you add `--force`.
+
+On a push to `main` or `develop` the hook runs `infra/scripts/version/check-version.sh --base <remote
+commit> --head <pushed commit>` and stops the push if the version is not higher than on the remote
+(raise it with `bash infra/scripts/version/bump-version.sh minor` or `patch`). A branch that is new on the
+remote only needs a consistent version. Other branches, such as `feature/*`, are not checked; deleting a
+branch, or a remote commit you haven't fetched yet, skips the check with a message (run `git fetch` and
+push again). Skip the hook once with `git push --no-verify`.
 
 ## Backups
 

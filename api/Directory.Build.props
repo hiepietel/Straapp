@@ -1,0 +1,17 @@
+<Project>
+  <!--
+    The app's version, for every project in api/. Locally it comes from the repository's VERSION file;
+    the Docker build has no VERSION in its context and passes it in instead:
+      dotnet publish -p:AppVersion=1.2.3 -p:SourceRevisionId=abc1234 -p:BuildTimestamp=2026-01-01T00:00:00Z
+    Without either it is 0.0.0. InformationalVersion becomes "<version>+<commit>"; GET /api/version reads it.
+  -->
+  <PropertyGroup>
+    <AppVersion Condition="'$(AppVersion)' == '' And Exists('$(MSBuildThisFileDirectory)../VERSION')">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../VERSION').Trim())</AppVersion>
+    <AppVersion Condition="'$(AppVersion)' == ''">0.0.0</AppVersion>
+    <Version>$(AppVersion)</Version>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(BuildTimestamp)' != ''">
+    <AssemblyMetadata Include="BuildTimestamp" Value="$(BuildTimestamp)" />
+  </ItemGroup>
+</Project>

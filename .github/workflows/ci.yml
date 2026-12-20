@@ -1,5 +1,6 @@
-# Checks every change: the API builds and its unit tests pass, the web app builds and typechecks, and both
-# Docker images build (the API's image runs the unit tests too).
+# Checks every change: the app version is consistent (and raised on PRs to main and pushes to develop/main), the API builds
+# and its unit tests pass, the web app builds and typechecks, and both Docker images build (the API's image runs the
+# unit tests too).
 # Nothing is deployed from GitHub: you deploy from your own machine with infra/deploy.sh.
 name: CI
 
@@ -11,12 +12,41 @@ permissions:
   contents: read
 
 jobs:
+  # VERSION must match ui/package.json everywhere (infra/scripts/version/check-version.sh). A PR to main (a release)
+  # and a push to develop/main must also raise it above the base. A PR to develop and other pushes (feature branches)
+  # only need a consistent version: the reviewer bumps it and checks the bump locally
+  # (check-version.sh --base origin/develop) right before the squash merge, and the push to develop checks it again.
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          args=(--head HEAD)
+          if [[ "$EVENT_NAME" == pull_request && "$PR_BASE_REF" == main ]]; then
+            args=(--base "$PR_BASE_SHA" --head HEAD)
+          elif [[ "$EVENT_NAME" == push && ( "$REF_NAME" == develop || "$REF_NAME" == main ) \
+                  && -n "$PUSH_BEFORE" && ! "$PUSH_BEFORE" =~ ^0+$ ]]; then
+            args=(--base "$PUSH_BEFORE" --head HEAD)
+          fi
+          echo "check-version.sh ${args[*]}"
+          bash infra/scripts/version/check-version.sh "${args[@]}"
+
   api:
     name: API
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - run: dotnet build api/Straapp.slnx -c Release
@@ -29,8 +59,8 @@ jobs:
       run:
         working-directory: ui
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -46,9 +76,9 @@ jobs:
       matrix:
         app: [api, ui]
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.app }}
           push: false

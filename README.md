@@ -7,7 +7,7 @@ Your Strava activities in your own database, with statistics, gear history and a
 | [`api/`](api) | .NET 10 API (clean architecture): logs in with Strava, syncs activities into PostgreSQL, serves statistics |
 | [`ui/`](ui) | React + Vite web app |
 | [`infra/`](infra) | Kubernetes manifests and server scripts; see [infra/README.md](infra/README.md) |
-| [`.github/workflows/`](.github/workflows) | CI on every push (build and typecheck; deploying is done from your machine) |
+| [`.github/workflows/`](.github/workflows) | CI on every push and PR (version check, build and typecheck; deploying is done from your machine) |
 
 Strava is only ever called by the API's sync jobs. The pages read what's already in the database.
 
@@ -55,6 +55,18 @@ cd api
 dotnet tool restore
 dotnet ef migrations add <Name> --project src/Straapp.Persistence --startup-project src/Straapp.Api -o Migrations
 ```
+
+## Version
+
+The app's version is in [`VERSION`](VERSION) (SemVer). Every .NET build reads it
+([`api/Directory.Build.props`](api/Directory.Build.props)), and `GET /api/version` (no login) shows the
+running version, commit and build time. Docker images get it as build arguments (`APP_VERSION`,
+`GIT_COMMIT`, `BUILD_TIMESTAMP`), which `infra/deploy.sh` fills in; without them an image reports `0.0.0`.
+CI's `version` job requires a push to `main` or `develop` and a PR to `main` to raise it; a PR to `develop`
+or a push to another branch only needs `VERSION` to match `ui/package.json` (the reviewer bumps it before
+merging). The optional pre-push hook (`bash infra/install-hooks.sh`, see
+[`infra/README.md`](infra/README.md#optional-pre-push-hook-version-check)) checks a push to `main` or
+`develop` before it leaves your machine.
 
 ## Run it with Docker (the production images, locally)
 
