@@ -1,8 +1,8 @@
 # Minikube on a home server: the base without the ingress (it is built for k3s' Traefik). It runs on
 # Straapp's own minikube profile (STRAAPP_MINIKUBE_PROFILE, default straapp: its own cluster and node,
-# 2 CPUs and 2 GB by default), next to CryptoTrader's profile `minikube` on the same server. The web app
+# 2 CPUs and 3 GB by default), next to CryptoTrader's profile `minikube` on the same server. The web app
 # listens on node port 30080; infra/server/minikube-setup.sh forwards a port of the server there
-# (default 8081; 443 and 8443 are CryptoTrader's), so other machines open http://<server>:8081.
+# (default 8450; 443 and 8443 are CryptoTrader's), so other machines open http://<server>:8450.
 # Strava's Authorization Callback Domain is the server's IP without the port. Deploy it with
 #   STRAAPP_OVERLAY=minikube ./infra/deploy.sh you@192.168.1.100
 # deploy.sh sets newTag below to the commit it built.

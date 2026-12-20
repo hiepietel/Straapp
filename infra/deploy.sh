@@ -86,8 +86,8 @@ if [[ "$OVERLAY" == production ]]; then
   URL="https://$(awk '/path: \/spec\/rules\/0\/host/ { getline; sub(/^ *value: */, ""); print; exit }' \
     "infra/k8s/overlays/$OVERLAY/kustomization.yaml")"
 elif [[ "$OVERLAY" == minikube ]]; then
-  # The port that infra/server/minikube-setup.sh forwards (default 8081).
-  URL="http://${SERVER#*@}:${STRAAPP_PORT:-8081}"
+  # The port that infra/server/minikube-setup.sh forwards (default 8450).
+  URL="http://${SERVER#*@}:${STRAAPP_PORT:-8450}"
 else
   URL="http://${SERVER#*@}"
 fi

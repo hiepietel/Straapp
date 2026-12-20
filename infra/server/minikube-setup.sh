@@ -4,7 +4,7 @@
 #
 # The server can also run CryptoTrader on the minikube profile `minikube` (minikube.service, its forward
 # on port 8443). Straapp gets a separate profile, i.e. its own cluster and node (default `straapp`),
-# and its own port of the server (default 8081): http://<this server>:8081. This script never touches
+# and its own port of the server (default 8450): http://<this server>:8450. This script never touches
 # the profile `minikube` or minikube.service.
 #
 # What it sets up (safe to run again):
@@ -19,20 +19,20 @@
 #   5. The older straapp-forward.service (port 80, node address fixed at install time) is removed.
 #
 # Run on the server as the user that runs minikube (it asks for sudo where needed):
-#   ./minikube-setup.sh                      # profile straapp, port 8081
-#   ./minikube-setup.sh 8082                 # another port
+#   ./minikube-setup.sh                      # profile straapp, port 8450
+#   ./minikube-setup.sh 8451                 # another port
 #   ./minikube-setup.sh --uninstall [port]   # removes the services and the firewall rule; keeps the profile
 #   ./minikube-setup.sh --print-unit forward|minikube   # only prints a unit, changes nothing
 #
 # Optional variables: STRAAPP_MINIKUBE_PROFILE (default straapp), STRAAPP_MINIKUBE_CPUS (default 2),
-# STRAAPP_MINIKUBE_MEMORY (default 2g), LAN_CIDR (default 192.168.1.0/24).
+# STRAAPP_MINIKUBE_MEMORY (default 3g), LAN_CIDR (default 192.168.1.0/24).
 set -euo pipefail
 
 PROFILE="${STRAAPP_MINIKUBE_PROFILE:-straapp}"
 CPUS="${STRAAPP_MINIKUBE_CPUS:-2}"
-MEMORY="${STRAAPP_MINIKUBE_MEMORY:-2g}"
+MEMORY="${STRAAPP_MINIKUBE_MEMORY:-3g}"
 LAN_CIDR="${LAN_CIDR:-192.168.1.0/24}"
-DEFAULT_PORT=8081
+DEFAULT_PORT=8450
 NODE_PORT=30080
 UNIT_DIR=/etc/systemd/system
 FORWARD_TEMPLATE=straapp-forward@.service
@@ -230,4 +230,5 @@ fi
 echo
 echo "Done. Open http://$(hostname -I | awk '{print $1}'):$PORT from another machine."
 echo "Strava's Authorization Callback Domain is the server's IP without the port."
-echo "Deploy from your machine with: STRAAPP_OVERLAY=minikube ./infra/deploy.sh $(id -un)@<this server>"
+echo "Next: ./create-secrets.sh (or, moving from the profile minikube: ./minikube-move.sh secrets), then from"
+echo "your machine: STRAAPP_OVERLAY=minikube ./infra/deploy.sh $(id -un)@<this server> (see infra/README.md)."
