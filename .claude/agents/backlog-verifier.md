@@ -60,10 +60,11 @@ w `hiepietel/Straapp`, gałąź `feature/STR-XX` i numer PR (do `develop`) z rap
    - nowa logika ma testy jednostkowe; zmiana modelu EF = migracja wygenerowana narzędziem, spójna ze snapshotem,
    - format: tytuł PR i commit zadania w Conventional Commits po angielsku, stopka `Refs: STR-XX` i `Closes #N`,
    - runner nie zmienił `VERSION` ani `version` w `ui/package.json` (chyba że zadanie dotyczy wersjonowania).
-5. CI: `ci.yml` działa na każdy push i PR - odczekaj na przebieg `push` dla `git rev-parse origin/feature/STR-XX` (komenda
-   w "Zasady"; na pushu feature-brancha job `version` sprawdza tylko spójność `VERSION` z `ui/package.json`).
-   Przebieg `pull_request` tego samego commita ma czerwony job `version`, dopóki reviewer nie podbije wersji - to oczekiwane,
-   nie FAIL (o ile pozostałe joby są zielone). Czerwone CI w przebiegu `push` = FAIL (z `gh run view <id> -R hiepietel/Straapp --log-failed`, zwięźle). Jeśli przebieg nie wystartuje
+5. CI: `ci.yml` działa na każdy push i PR - odczekaj na przebiegi `push` i `pull_request` dla `git rev-parse origin/feature/STR-XX`
+   (komenda w "Zasady"). Na pushu feature-brancha i na PR do `develop` job `version` sprawdza tylko spójność `VERSION`
+   z `ui/package.json` (bez wymogu podbicia), więc wszystkie joby obu przebiegów, łącznie z `version`, muszą być zielone.
+   Czerwony dowolny job = FAIL (z `gh run view <id> -R hiepietel/Straapp --log-failed`, zwięźle; gdy logi są niedostępne -
+   annotacje check-runu: `gh api repos/hiepietel/Straapp/check-runs/<id>/annotations`). Jeśli przebieg nie wystartuje
    w ~10 min, napisz to w werdykcie i oprzyj się na lokalnych wynikach.
 6. Werdykt - komentarz w PR (`gh pr comment <PR> -R hiepietel/Straapp --body ...`) zaczynający się od `Verifier: PASS` albo
    `Verifier: FAIL`, z SHA sprawdzonego commita, liczbami testów (zaliczone / pominięte / nieudane), wynikiem

@@ -183,7 +183,8 @@ again on the web app; the scheduled sync resumes about a minute later.
 
 ## Optional pre-push hook (version check)
 
-CI fails a push to `main` or `develop` that doesn't raise `VERSION`. To catch that before it leaves your
+CI fails a push to `main` or `develop` (and a PR to `main`) that doesn't raise `VERSION`; a PR to
+`develop` only needs a consistent version (the reviewer bumps it before merging). To catch that before it leaves your
 machine, install the optional git hook once per clone (Git Bash, WSL or Linux):
 
 ```bash

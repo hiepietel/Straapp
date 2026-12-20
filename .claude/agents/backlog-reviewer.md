@@ -57,7 +57,8 @@ Zadanie z backlogu = **minor** +1 (patch 0), liczone od **`origin/develop`**, be
 2. `target` = `base` z minor +1 i patch 0 (np. 0.3.1 -> 0.4.0). `head` >= `target` (SemVer) = już podbita - nie podbijaj.
    `head` < `target`: `bash infra/scripts/version/bump-version.sh set <target>`, `git add VERSION ui/package.json ui/package-lock.json`,
    `git commit -m "chore(release): bump version to <target>"` ze stopką `Refs: STR-XX` (bez `Closes`), `git push origin feature/STR-XX`.
-3. `bash infra/scripts/version/check-version.sh --base origin/develop` musi przejść.
+3. `bash infra/scripts/version/check-version.sh --base origin/develop` musi przejść. To jedyna kontrola podbicia przed merge
+   do `develop`: CI na PR do `develop` sprawdza tylko spójność wersji (podbicie wymusza dopiero push na `develop` po merge).
 4. Gdy `develop` przesunął się w trakcie (PR "out of date" / konflikt): nie rebase'uj i nie rozwiązuj konfliktów sam -
    FAIL "gałąź wymaga aktualizacji z develop" dla runnera (runner robi `git merge origin/develop` i push).
 - Przy FAIL wersji nie zmieniasz.
@@ -71,9 +72,8 @@ Zadanie z backlogu = **minor** +1 (patch 0), liczone od **`origin/develop`**, be
      (każda: plik:linia, problem, dlaczego, proponowana poprawka; blokujące osobno od sugestii). Nic nie podbijasz, nie mergujesz.
    - **OK** (brak blokujących):
      a) wersja (sekcja "Wersja aplikacji");
-     b) CI (`ci.yml`) dla nowego HEAD po podbiciu wersji: odczekaj na przebieg `pull_request` (komenda w "Zasady"). Job `version`
-        (`check-version.sh --base <baza PR>`) jest czerwony na PR przed podbiciem - to oczekiwane; po podbiciu musi być zielony
-        razem z resztą jobów. Czerwone = nie merguj,
+     b) CI (`ci.yml`) dla nowego HEAD po podbiciu wersji: odczekaj na przebieg `pull_request` (komenda w "Zasady"). Wszystkie joby,
+        łącznie z `version` (na PR do `develop`: spójność `VERSION` z `ui/package.json`), muszą być zielone. Czerwone = nie merguj,
         FAIL z wynikiem `gh run view <id> --log-failed`; nie wystartował w ~10 min = napisz to i merguj na podstawie
         `Verifier: PASS` i `check-version.sh`;
      c) komentarz w PR `Reviewer: OK` (podsumowanie review, sugestie nieblokujące, wersja `X.Y.0`);
