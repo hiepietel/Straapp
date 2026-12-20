@@ -74,7 +74,8 @@ tar -C infra -cf - k8s | ssh "${SSH_OPTS[@]}" "$SERVER" "
 
 # Where the web app answers: your domain for production, the server itself for the other overlays.
 if [[ "$OVERLAY" == production ]]; then
-  URL="https://$(sed -n 's/^ *value: *//p' "infra/k8s/overlays/$OVERLAY/kustomization.yaml" | head -n 1)"
+  URL="https://$(awk '/path: \/spec\/rules\/0\/host/ { getline; sub(/^ *value: */, ""); print; exit }' \
+    "infra/k8s/overlays/$OVERLAY/kustomization.yaml")"
 else
   URL="http://${SERVER#*@}"
 fi

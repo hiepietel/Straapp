@@ -7,7 +7,8 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Project files first, so the restore layer is cached until a dependency changes.
-COPY Straapp.slnx ./
+# Directory.Build.props sets the version from the build args below; VERSION itself isn't in this context.
+COPY Straapp.slnx Directory.Build.props ./
 COPY src/Straapp.Domain/Straapp.Domain.csproj src/Straapp.Domain/
 COPY src/Straapp.Application/Straapp.Application.csproj src/Straapp.Application/
 COPY src/Straapp.Infrastructure/Straapp.Infrastructure.csproj src/Straapp.Infrastructure/
