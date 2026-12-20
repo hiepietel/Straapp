@@ -8,8 +8,9 @@
 #   ./minikube-move.sh database                # 4. copies the database from the old profile to the new one
 #
 # Run on the server as the user that runs minikube. It asks before every step that changes something
-# (--yes skips the questions) and is safe to run again. It never changes or deletes anything on the old
-# profile; at the end it only prints the commands to remove the old copy by hand.
+# (--yes skips the questions) and is safe to run again. It never deletes anything on the old profile; the
+# only change there is stopping the old API during the copy, if you agree (it prints how to start it again).
+# At the end it only prints the commands to remove the old copy by hand.
 #
 # Optional variables: STRAAPP_MINIKUBE_PROFILE (the new profile, default straapp),
 # STRAAPP_OLD_MINIKUBE_PROFILE (default minikube).
@@ -40,10 +41,21 @@ confirm() {
   [[ "$answer" =~ ^[Yy] ]] || fail "Stopped; nothing more was changed."
 }
 
+# Like confirm, but Enter means yes, and no just returns false.
+ask_default_yes() {
+  [[ "$YES" == 1 ]] && return 0
+  local answer
+  read -rp "$1 [Y/n] " answer
+  [[ -z "$answer" || "$answer" =~ ^[Yy] ]]
+}
+
 for p in "$NEW" "$OLD"; do
   [[ "$p" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || fail "Not a valid minikube profile name: $p"
 done
 [[ "$NEW" != "$OLD" ]] || fail "The new and the old profile are both '$NEW'."
+# The database step empties the target's schema; the profile `minikube` is CryptoTrader's.
+[[ "$NEW" != minikube ]] \
+  || fail "The target profile can't be 'minikube' (CryptoTrader's). Use Straapp's own one (STRAAPP_MINIKUBE_PROFILE, default straapp)."
 [[ "$(id -u)" != 0 ]] || fail "Run as the user that runs minikube, not root."
 command -v minikube >/dev/null || fail "minikube not found in PATH."
 
@@ -133,8 +145,21 @@ copy_database() {
     || fail "The database on $OLD isn't ready."
 
   confirm "This replaces everything in the database on $NEW with the one on $OLD. Continue?"
+
+  OLD_API_STOPPED=0
+  echo
+  echo "While both APIs run, both sync with Strava with the same tokens (twice the rate limit use), and the"
+  echo "old one keeps writing to the old database after the copy."
+  # The only change this script makes on the old profile, and it is undone with --replicas=1.
+  if ask_default_yes "Stop straapp-api on the old profile $OLD meanwhile (its data stays; it can be started again)?"; then
+    old -n "$NS" scale deployment/straapp-api --replicas=0
+    OLD_API_STOPPED=1
+  fi
+
   step "Stopping straapp-api on $NEW"
   new -n "$NS" scale deployment/straapp-api --replicas=0
+  # From here on, a failure leaves the new database incomplete: say what that means.
+  trap on_copy_failed EXIT
   new -n "$NS" wait --for=delete pod -l app.kubernetes.io/name=straapp-api --timeout=2m || true
 
   step "Copying the database ($OLD -> $NEW)"
@@ -150,24 +175,43 @@ copy_database() {
   step "Starting straapp-api on $NEW"
   new -n "$NS" scale deployment/straapp-api --replicas=1
   new -n "$NS" rollout status deployment/straapp-api --timeout=10m
+  trap - EXIT
 
   step "Rows per table"
-  local table a b differ=0
+  local table a b failed=0 differ=0
   printf '%-20s %12s %12s\n' table "$OLD" "$NEW"
   for table in "${TABLES[@]}"; do
     a="$(count_rows old "$table")"; b="$(count_rows new "$table")"
-    printf '%-20s %12s %12s\n' "$table" "$a" "$b"
-    [[ "$a" == "$b" ]] || differ=1
+    printf '%-20s %12s %12s\n' "$table" "${a:--}" "${b:--}"
+    if [[ ! "$a" =~ ^[0-9]+$ || ! "$b" =~ ^[0-9]+$ ]]; then
+      echo "count failed for $table" >&2
+      failed=1
+    elif [[ "$a" != "$b" ]]; then
+      differ=1
+    fi
   done
-  if [[ "$differ" == 1 ]]; then
-    echo "Some counts differ. If the old API synced meanwhile, run ./minikube-move.sh database again."
+  if [[ "$failed" == 1 || "$differ" == 1 ]]; then
+    {
+      echo
+      echo "The move is NOT verified: do NOT delete the namespace $NS on the old profile $OLD."
+      if [[ "$failed" == 0 ]]; then
+        echo "Some counts differ. If the old API synced meanwhile, run ./minikube-move.sh database again."
+      else
+        echo "Some tables couldn't be counted. Check both databases, then run ./minikube-move.sh database again."
+      fi
+      print_old_api_hint
+    } >&2
+    exit 1
   fi
 
   cat <<EOF
 
 Done. Check Straapp on http://$(hostname -I | awk '{print $1}'):8450 (or the port you gave minikube-setup.sh)
-and log in with Strava. Nothing on the old profile was changed. Only when the new one works, remove the old
-copy by hand:
+and log in with Strava. Nothing on the old profile was changed$( [[ "$OLD_API_STOPPED" == 1 ]] && echo " except stopping its API").
+Only when the new one works, remove the old copy by hand. Deleting the namespace deletes its database
+for good, so keep a dump of it first:
+  minikube -p $OLD kubectl -- --context $OLD -n $NS exec statefulset/straapp-postgres -- \\
+    sh -c 'pg_dump --format=custom -U "\$POSTGRES_USER" -d straapp' > ~/straapp-old-\$(date +%F).dump
   minikube -p $OLD kubectl -- --context $OLD delete namespace $NS
 EOF
   if [[ -f /etc/systemd/system/straapp-forward.service ]]; then
@@ -176,8 +220,28 @@ and the old forward to it (minikube-setup.sh normally removes it already):
   sudo systemctl disable --now straapp-forward.service && sudo rm /etc/systemd/system/straapp-forward.service && sudo systemctl daemon-reload
 EOF
   fi
-  echo "Until then, the old API can keep syncing with Strava too; to stop it meanwhile:"
-  echo "  minikube -p $OLD kubectl -- --context $OLD -n $NS scale deployment/straapp-api --replicas=0"
+  print_old_api_hint
+}
+
+print_old_api_hint() {
+  if [[ "${OLD_API_STOPPED:-0}" == 1 ]]; then
+    echo "The old API on $OLD is stopped; to start it again:"
+    echo "  minikube -p $OLD kubectl -- --context $OLD -n $NS scale deployment/straapp-api --replicas=1"
+  else
+    echo "The old API on $OLD still runs and syncs with Strava too; to stop it:"
+    echo "  minikube -p $OLD kubectl -- --context $OLD -n $NS scale deployment/straapp-api --replicas=0"
+  fi
+}
+
+# Only tells what happened; it doesn't start anything again.
+on_copy_failed() {
+  {
+    echo
+    echo "The database copy FAILED. The old profile is unchanged; do NOT delete its namespace."
+    echo "The database on the new profile is incomplete and its API is stopped."
+    echo "Fix the cause and run ./minikube-move.sh database again."
+    print_old_api_hint
+  } >&2
 }
 
 case "$ACTION" in

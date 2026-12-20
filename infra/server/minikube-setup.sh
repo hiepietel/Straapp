@@ -70,7 +70,8 @@ render_minikube_unit() {
   cat <<EOF
 [Unit]
 Description=minikube profile %i
-After=docker.service network-online.target
+# After CryptoTrader's minikube.service, if there is one (ordering only), so two profiles don't start at once.
+After=docker.service network-online.target minikube.service
 Wants=network-online.target
 Requires=docker.service
 
@@ -83,6 +84,9 @@ Environment=HOME=$run_home
 ExecStart=$minikube_bin -p %i start --keep-context
 ExecStop=$minikube_bin -p %i stop
 TimeoutStartSec=10min
+# A start can fail while docker is still settling after boot; try again (oneshot allows on-failure).
+Restart=on-failure
+RestartSec=30
 
 [Install]
 WantedBy=multi-user.target
@@ -113,7 +117,9 @@ Restart=always
 RestartSec=5
 
 [Install]
-WantedBy=multi-user.target
+# Also wanted by the profile's unit: if its first start at boot fails, this unit fails with it
+# (Requires=), and when systemd starts the profile again, this one is started with it.
+WantedBy=multi-user.target minikube@$PROFILE.service
 EOF
 }
 

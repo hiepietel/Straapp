@@ -165,9 +165,10 @@ On the server, `kubectl` is `minikube -p straapp kubectl -- --context straapp`, 
 `journalctl -u straapp-forward@8450`.
 
 **After a reboot** nothing needs doing by hand: docker starts, then `minikube@straapp` starts the profile
-(next to `minikube.service` for CryptoTrader), the pods come back with their data, and
-`straapp-forward@8450` (`After=` and `Requires=minikube@straapp.service`) looks up the node's address and
-forwards again. Give it a few minutes. If something is missing: `systemctl status minikube@straapp
+(after `minikube.service` for CryptoTrader, if there is one; it tries again every 30 seconds if a start
+fails), the pods come back with their data, and `straapp-forward@8450` (`After=` and
+`Requires=minikube@straapp.service`, and started again with it) looks up the node's address and forwards
+again. Give it a few minutes. If something is missing: `systemctl status minikube@straapp
 straapp-forward@8450`.
 
 **Moving from the shared cluster.** If Straapp already runs in the namespace `straapp` on the profile
@@ -183,13 +184,25 @@ first creates its data, so the secrets have to be on the new profile **before** 
    profile. If you already did and deployed, the script tells you to delete the new (still empty)
    namespace and start this step again.
 3. From your machine, `STRAAPP_OVERLAY=minikube ./infra/deploy.sh you@192.168.1.100`.
-4. On the server, `./minikube-move.sh database`: checks that the new database runs, stops the new API,
-   streams `pg_dump` from the old cluster into `pg_restore` on the new one, starts the API again and compares
-   the row counts of the main tables. Run it again if the old API synced meanwhile.
+4. On the server, `./minikube-move.sh database`: checks that the new database runs and asks (Enter or
+   `--yes` means yes) whether to stop the old API meanwhile, since both would sync with Strava with the same
+   tokens. That is the only change it makes on the old profile, and it prints how to undo it
+   (`scale deployment/straapp-api --replicas=1` with `--context minikube`). It then stops the new API, streams
+   `pg_dump` from the old cluster into `pg_restore` on the new one, starts the API again and compares the row
+   counts of the main tables. If the copy fails, or a count fails or differs, it says so and exits with an
+   error: the move is not verified, so don't delete anything; fix the cause and run it again.
 5. Open `http://192.168.1.100:8450` and log in with Strava. Strava's callback domain stays `192.168.1.100`.
-6. Only when that works, remove the old copy by hand (the script prints these, it doesn't run them):
-   `minikube -p minikube kubectl -- --context minikube delete namespace straapp`, and if it still exists,
-   `sudo systemctl disable --now straapp-forward.service`. CryptoTrader keeps running on its profile throughout.
+6. Only when that works, remove the old copy by hand (the script prints these, it doesn't run them).
+   Deleting the namespace deletes the old database for good, so keep a dump of it first:
+
+   ```bash
+   minikube -p minikube kubectl -- --context minikube -n straapp exec statefulset/straapp-postgres -- \
+     sh -c 'pg_dump --format=custom -U "$POSTGRES_USER" -d straapp' > ~/straapp-old-$(date +%F).dump
+   minikube -p minikube kubectl -- --context minikube delete namespace straapp
+   ```
+
+   and, if it still exists, `sudo systemctl disable --now straapp-forward.service`. CryptoTrader keeps
+   running on its profile throughout.
 
 ## Moving your local database to the server
 
