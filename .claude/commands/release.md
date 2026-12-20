@@ -14,7 +14,8 @@ Przygotuj wydanie `develop` -> `main`. **Nie merguj** - merge do `main` robi wy�
    inaczej utwórz: `gh pr create -R hiepietel/Straapp --base main --head develop --title "release: vX.Y.Z" --body ...`
    (treść: wersja, lista zadań STR-XX z linkami do PR, wynik CI, kroki ręczne przy deployu;
    na końcu `🤖 Generated with [Claude Code](https://claude.com/claude-code)`).
-5. CI (`ci.yml`) działa na każdy push i PR. Poczekaj na przebieg dla `git rev-parse origin/develop`
+5. CI (`ci.yml`) działa na każdy push i PR. Job `version` na PR do `main` wymaga, by `VERSION` w `develop` był wyższy niż
+   w `main` (to samo co punkt 2); po merge sprawdza to samo na pushu do `main`. Poczekaj na przebieg dla `git rev-parse origin/develop`
    (`gh` 2.4 nie zna `--branch`: `gh run list -R hiepietel/Straapp --workflow ci.yml --limit 20 --json databaseId,headSha,event,status,conclusion --jq '[.[]|select(.headSha=="<sha>" and .event=="pull_request")][0]'`,
    potem `gh run watch <databaseId> -R hiepietel/Straapp --exit-status`). Czerwone = napisz człowiekowi, co pada
    (`gh run view <id> --log-failed`), i odradź merge do czasu poprawki (osobny PR `fix/...` do `develop`).

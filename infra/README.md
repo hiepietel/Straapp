@@ -16,7 +16,7 @@ else has access to the server, and there is no image registry.
    local pg_dump → ssh → pg_restore  ─────►       └─ nightly pg_dump → straapp-backups volume
 ```
 
-GitHub only runs CI (build and typecheck); it never touches the server.
+GitHub only runs CI (version check, build and typecheck); it never touches the server.
 
 | Path | What |
 | --- | --- |

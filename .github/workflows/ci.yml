@@ -1,5 +1,6 @@
-# Checks every change: the API builds and its unit tests pass, the web app builds and typechecks, and both
-# Docker images build (the API's image runs the unit tests too).
+# Checks every change: the app version is consistent (and raised on PRs/pushes to develop and main), the API builds
+# and its unit tests pass, the web app builds and typechecks, and both Docker images build (the API's image runs the
+# unit tests too).
 # Nothing is deployed from GitHub: you deploy from your own machine with infra/deploy.sh.
 name: CI
 
@@ -11,6 +12,34 @@ permissions:
   contents: read
 
 jobs:
+  # VERSION must match ui/package.json everywhere; a PR to develop/main and a push to develop/main must also raise it
+  # above the base (infra/scripts/version/check-version.sh). Feature branches only need a consistent version: the
+  # reviewer bumps it before merging, so a PR to develop is red here until that bump is pushed.
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          args=(--head HEAD)
+          if [[ "$EVENT_NAME" == pull_request && ( "$PR_BASE_REF" == develop || "$PR_BASE_REF" == main ) ]]; then
+            args=(--base "$PR_BASE_SHA" --head HEAD)
+          elif [[ "$EVENT_NAME" == push && ( "$REF_NAME" == develop || "$REF_NAME" == main ) \
+                  && -n "$PUSH_BEFORE" && ! "$PUSH_BEFORE" =~ ^0+$ ]]; then
+            args=(--base "$PUSH_BEFORE" --head HEAD)
+          fi
+          echo "check-version.sh ${args[*]}"
+          bash infra/scripts/version/check-version.sh "${args[@]}"
+
   api:
     name: API
     runs-on: ubuntu-latest
