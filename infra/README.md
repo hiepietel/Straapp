@@ -152,7 +152,14 @@ Then log in on the web app. About a minute later the sync starts and fetches onl
 ## Day to day
 
 **Deploying a change:** commit it, then `./infra/deploy.sh root@<server>`. Each deploy is tagged with
-the commit (uncommitted changes get a `-dirty-<time>` tag), so Kubernetes always sees a new image.
+the version from `VERSION` and the commit, e.g. `0.4.0-3b5a265` (uncommitted changes add a `-dirty-<time>`
+suffix), so Kubernetes always sees a new image. `deploy.sh` warns, but goes on, when you deploy from a
+branch other than `main` or with uncommitted changes.
+
+**Which version is running:** `curl https://<your domain>/api/version` (no login needed) answers e.g.
+`{"version":"0.4.0","commit":"3b5a265","builtAt":"2026-12-20T10:15:30+00:00"}`; `deploy.sh` prints the
+command at the end. The images get the version as build arguments (`APP_VERSION`, `GIT_COMMIT`,
+`BUILD_TIMESTAMP`); an image built without them reports `0.0.0`.
 
 **Rolling back:** check out the older commit and deploy it: `git checkout <sha> && ./infra/deploy.sh
 root@<server>`, then `git checkout main`.

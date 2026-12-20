@@ -56,6 +56,13 @@ dotnet tool restore
 dotnet ef migrations add <Name> --project src/Straapp.Persistence --startup-project src/Straapp.Api -o Migrations
 ```
 
+## Version
+
+The app's version is in [`VERSION`](VERSION) (SemVer). Every .NET build reads it
+([`api/Directory.Build.props`](api/Directory.Build.props)), and `GET /api/version` (no login) shows the
+running version, commit and build time. Docker images get it as build arguments (`APP_VERSION`,
+`GIT_COMMIT`, `BUILD_TIMESTAMP`), which `infra/deploy.sh` fills in; without them an image reports `0.0.0`.
+
 ## Run it with Docker (the production images, locally)
 
 Needs Docker. Builds the same images the server runs, with PostgreSQL next to them:
