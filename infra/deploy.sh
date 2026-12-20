@@ -20,9 +20,20 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 [[ -d "infra/k8s/overlays/$OVERLAY" ]] || { echo "No overlay infra/k8s/overlays/$OVERLAY." >&2; exit 1; }
 
+# The version (VERSION file) and commit go into both images: GET /api/version reports them.
+VERSION="$(tr -d '[:space:]' < VERSION)"
+COMMIT="$(git rev-parse --short=7 HEAD)"
+BUILD_TIMESTAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+BUILD_ARGS=(--build-arg "APP_VERSION=$VERSION" --build-arg "GIT_COMMIT=$COMMIT" --build-arg "BUILD_TIMESTAMP=$BUILD_TIMESTAMP")
+
 # Each deploy gets its own tag, so Kubernetes always notices the new image.
-TAG="$(git rev-parse --short HEAD)"
-[[ -z "$(git status --porcelain)" ]] || TAG="$TAG-dirty-$(date +%Y%m%d%H%M%S)"
+TAG="$VERSION-$COMMIT"
+BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+[[ "$BRANCH" == main ]] || echo "WARNING: deploying from '$BRANCH', not main." >&2
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "WARNING: uncommitted changes; they are deployed too, but commit $COMMIT doesn't contain them." >&2
+  TAG="$TAG-dirty-$(date +%Y%m%d%H%M%S)"
+fi
 
 # Build for the server's CPU, whatever this machine is.
 case "$(ssh "${SSH_OPTS[@]}" "$SERVER" uname -m)" in
@@ -32,8 +43,8 @@ case "$(ssh "${SSH_OPTS[@]}" "$SERVER" uname -m)" in
 esac
 
 echo "==> Building straapp-api:$TAG and straapp-ui:$TAG ($PLATFORM)"
-docker build --platform "$PLATFORM" -t "straapp-api:$TAG" api
-docker build --platform "$PLATFORM" -t "straapp-ui:$TAG" ui
+docker build --platform "$PLATFORM" "${BUILD_ARGS[@]}" -t "straapp-api:$TAG" api
+docker build --platform "$PLATFORM" "${BUILD_ARGS[@]}" -t "straapp-ui:$TAG" ui
 
 echo "==> Loading the images into the cluster on $SERVER"
 for image in "straapp-api:$TAG" "straapp-ui:$TAG"; do
@@ -60,4 +71,12 @@ tar -C infra -cf - k8s | ssh "${SSH_OPTS[@]}" "$SERVER" "
   k -n straapp rollout status deployment/straapp-ui --timeout=5m
   k -n straapp get pods
 "
-echo "==> Deployed $TAG"
+
+# Where the web app answers: your domain for production, the server itself for the other overlays.
+if [[ "$OVERLAY" == production ]]; then
+  URL="https://$(sed -n 's/^ *value: *//p' "infra/k8s/overlays/$OVERLAY/kustomization.yaml" | head -n 1)"
+else
+  URL="http://${SERVER#*@}"
+fi
+echo "==> Deployed version $VERSION (commit $COMMIT, image tag $TAG)"
+echo "    Check it: curl -s $URL/api/version"

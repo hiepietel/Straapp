@@ -22,7 +22,13 @@ services:
       retries: 10
 
   api:
-    build: ./api
+    build:
+      context: ./api
+      # The version GET /api/version reports; infra/deploy.sh passes the real values.
+      args: &version-args
+        APP_VERSION: ${APP_VERSION:-0.0.0}
+        GIT_COMMIT: ${GIT_COMMIT:-}
+        BUILD_TIMESTAMP: ${BUILD_TIMESTAMP:-}
     environment:
       # No Kerberos: the chiseled image has no GSSAPI library, and PostgreSQL here uses passwords.
       ConnectionStrings__Straapp: Host=db;Database=straapp;Username=straapp;Password=${POSTGRES_PASSWORD};GSS Encryption Mode=Disable
@@ -34,7 +40,9 @@ services:
         condition: service_healthy
 
   ui:
-    build: ./ui
+    build:
+      context: ./ui
+      args: *version-args
     ports:
       - "8080:8080"
     depends_on:

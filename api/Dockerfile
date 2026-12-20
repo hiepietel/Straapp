@@ -1,4 +1,6 @@
 # Straapp API. Build from the api/ folder:  docker build -t straapp-api api
+# infra/deploy.sh adds the version:  --build-arg APP_VERSION=1.2.3 --build-arg GIT_COMMIT=abc1234
+#   --build-arg BUILD_TIMESTAMP=2026-01-01T00:00:00Z   (without them GET /api/version says 0.0.0)
 
 # ---- build ----
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -18,11 +20,22 @@ COPY src/ src/
 COPY tests/ tests/
 # A failing test stops the build, so a broken API never becomes an image (and deploy.sh stops here).
 RUN dotnet test tests/Straapp.UnitTests -c Release --no-restore
-RUN dotnet publish src/Straapp.Api/Straapp.Api.csproj -c Release -o /app --no-restore /p:UseAppHost=false
+
+# After the tests, so a new version doesn't invalidate the cached layers above.
+ARG APP_VERSION=0.0.0
+ARG GIT_COMMIT=
+ARG BUILD_TIMESTAMP=
+RUN dotnet publish src/Straapp.Api/Straapp.Api.csproj -c Release -o /app --no-restore /p:UseAppHost=false \
+    "/p:AppVersion=${APP_VERSION}" "/p:SourceRevisionId=${GIT_COMMIT}" "/p:BuildTimestamp=${BUILD_TIMESTAMP}"
 
 # ---- run ----
 # Chiseled: no shell or package manager, runs as a non-root user. "extra" adds ICU and time zones.
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra
+ARG APP_VERSION=0.0.0
+ARG GIT_COMMIT=
+LABEL org.opencontainers.image.title="straapp-api" \
+      org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.revision="${GIT_COMMIT}"
 WORKDIR /app
 COPY --from=build /app .
 
