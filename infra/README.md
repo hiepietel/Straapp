@@ -30,6 +30,8 @@ GitHub only runs CI (version check, build and typecheck); it never touches the s
 | `k8s/cluster/` | The Let's Encrypt issuer, applied once by `bootstrap.sh` |
 | `server/bootstrap.sh` | One-time server setup: k3s, cert-manager, the Let's Encrypt issuer |
 | `server/create-secrets.sh` | Creates the app's secrets in the cluster (never in git) |
+| `scripts/version/` | `bump-version.sh` raises `VERSION`, `check-version.sh` checks it (CI and the pre-push hook) |
+| `install-hooks.sh`, `hooks/pre-push.sh` | Optional git hook: a push to `main` or `develop` must raise `VERSION` |
 
 ## First-time setup
 
@@ -178,6 +180,27 @@ sudo k3s crictl rmi --prune                         # free disk from old images 
 
 **Every API restart ends the Strava session**, including each deploy: the API keeps it in memory. Log in
 again on the web app; the scheduled sync resumes about a minute later.
+
+## Optional pre-push hook (version check)
+
+CI fails a push to `main` or `develop` that doesn't raise `VERSION`. To catch that before it leaves your
+machine, install the optional git hook once per clone (Git Bash, WSL or Linux):
+
+```bash
+bash infra/install-hooks.sh              # writes .git/hooks/pre-push
+bash infra/install-hooks.sh --uninstall  # removes it again
+```
+
+Nothing installs it automatically. The script writes only `.git/hooks/pre-push` and does not change
+`core.hooksPath` or any other git setting; it won't overwrite (or remove) a pre-push hook it didn't
+install unless you add `--force`.
+
+On a push to `main` or `develop` the hook runs `infra/scripts/version/check-version.sh --base <remote
+commit> --head <pushed commit>` and stops the push if the version is not higher than on the remote
+(raise it with `bash infra/scripts/version/bump-version.sh minor` or `patch`). A branch that is new on the
+remote only needs a consistent version. Other branches, such as `feature/*`, are not checked; deleting a
+branch, or a remote commit you haven't fetched yet, skips the check with a message (run `git fetch` and
+push again). Skip the hook once with `git push --no-verify`.
 
 ## Backups
 

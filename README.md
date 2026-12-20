@@ -62,6 +62,8 @@ The app's version is in [`VERSION`](VERSION) (SemVer). Every .NET build reads it
 ([`api/Directory.Build.props`](api/Directory.Build.props)), and `GET /api/version` (no login) shows the
 running version, commit and build time. Docker images get it as build arguments (`APP_VERSION`,
 `GIT_COMMIT`, `BUILD_TIMESTAMP`), which `infra/deploy.sh` fills in; without them an image reports `0.0.0`.
+A push to `main` or `develop` must raise it; the optional pre-push hook (`bash infra/install-hooks.sh`,
+see [`infra/README.md`](infra/README.md#optional-pre-push-hook-version-check)) checks that before the push.
 
 ## Run it with Docker (the production images, locally)
 
