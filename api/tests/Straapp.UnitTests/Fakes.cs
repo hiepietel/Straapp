@@ -189,3 +189,20 @@ internal sealed class FakeStravaClient : IStravaClient
     public Task<IReadOnlyList<SummaryAthlete>> GetActivityKudoersAsync(long activityId, PageQuery page, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<SummaryAthlete>>([]);
 }
+
+/// <summary>Only whether someone is logged in.</summary>
+internal sealed class FakeStravaAuthService : IStravaAuthService
+{
+    public bool IsSignedIn { get; set; }
+
+    public Uri BuildAuthorizeUrl(Uri redirectUri, string state) => throw new NotSupportedException();
+
+    public Task<DetailedAthlete> CompleteLoginAsync(string code, string? grantedScopes, CancellationToken ct = default) =>
+        throw new NotSupportedException();
+
+    public Task<string> GetAccessTokenAsync(CancellationToken ct = default) => throw new NotSupportedException();
+
+    public long GetAthleteId() => throw new NotSupportedException();
+
+    public void SignOut() => IsSignedIn = false;
+}

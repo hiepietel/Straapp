@@ -7,6 +7,7 @@ using Straapp.Api.Controllers;
 using Straapp.Api.Sync;
 using Straapp.Api.Weather;
 using Straapp.Application;
+using Straapp.Application.Sync;
 using Straapp.Infrastructure;
 using Straapp.Persistence;
 
@@ -18,6 +19,7 @@ builder.Services.AddPersistence(builder.Configuration);
 
 builder.Services.AddTokenLogin(builder.Configuration);
 
+builder.Services.Configure<SyncOptions>(builder.Configuration.GetSection(SyncOptions.SectionName));
 builder.Services.AddSingleton<SyncQueue>();
 builder.Services.AddHostedService<SyncWorker>();
 builder.Services.AddHostedService<ScheduledSyncWorker>();

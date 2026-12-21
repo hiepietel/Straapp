@@ -9,7 +9,8 @@ export type Route =
   | { name: "devices" }
   | { name: "calendar" }
   | { name: "heatmap" }
-  | { name: "insights" };
+  | { name: "insights" }
+  | { name: "sync" };
 
 // Hash routes (#/activities/123) keep working on any static host, need no server rewrites,
 // and leave the path alone, which the Strava login redirect relies on.
@@ -21,6 +22,7 @@ export const DEVICES_HREF = "#/devices";
 export const CALENDAR_HREF = "#/calendar";
 export const HEATMAP_HREF = "#/heatmap";
 export const INSIGHTS_HREF = "#/general-statistics";
+export const SYNC_HREF = "#/sync";
 export const activityHref = (id: number): string => `#/activities/${id}`;
 
 export function parseRoute(hash: string): Route {
@@ -33,6 +35,7 @@ export function parseRoute(hash: string): Route {
   if (/^#\/calendar\/?$/.test(hash)) return { name: "calendar" };
   if (/^#\/heatmap\/?$/.test(hash)) return { name: "heatmap" };
   if (/^#\/general-statistics\/?$/.test(hash)) return { name: "insights" };
+  if (/^#\/sync\/?$/.test(hash)) return { name: "sync" };
   return { name: "list" };
 }
 

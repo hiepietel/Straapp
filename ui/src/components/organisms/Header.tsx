@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { BarChart3, Bike, CalendarDays, Cpu, ExternalLink, Flame, ListChecks, LogOut, Menu, PieChart, UserRound, X } from "lucide-react";
+import { BarChart3, Bike, CalendarDays, Cpu, ExternalLink, Flame, ListChecks, LogOut, Menu, PieChart, RefreshCw, UserRound, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Avatar from "../atoms/Avatar";
-import { CALENDAR_HREF, DEVICES_HREF, GEAR_HREF, HEATMAP_HREF, INSIGHTS_HREF, LIST_HREF, PROFILE_HREF, STATISTICS_HREF } from "../../hooks/useRoute";
+import { CALENDAR_HREF, DEVICES_HREF, GEAR_HREF, HEATMAP_HREF, INSIGHTS_HREF, LIST_HREF, PROFILE_HREF, STATISTICS_HREF, SYNC_HREF } from "../../hooks/useRoute";
 import type { Route } from "../../hooks/useRoute";
 import type { CurrentUser } from "../../services/auth";
 
@@ -30,6 +30,7 @@ const LINKS: readonly NavLink[] = [
   { href: GEAR_HREF, label: "Gear", icon: Bike, matches: ["gear"] },
   { href: DEVICES_HREF, label: "Devices", icon: Cpu, matches: ["devices"] },
   { href: PROFILE_HREF, label: "Profile", icon: UserRound, matches: ["profile"] },
+  { href: SYNC_HREF, label: "Sync", icon: RefreshCw, matches: ["sync"] },
 ];
 
 /** The project's backlog (GitHub Issues), linked from the top bar. */
