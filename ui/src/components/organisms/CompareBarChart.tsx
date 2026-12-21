@@ -9,7 +9,8 @@ import DeltaBadge from "../molecules/DeltaBadge";
 export const CURRENT_COLOR = "#2a78d6";
 export const PREVIOUS_COLOR = "#aab4b9";
 // The dataviz reference categorical palette without its blue (that's "now"), in validated order.
-const COMPARED_PALETTE = ["#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#4a3aa7", "#008300", "#e34948"];
+// The violet is a theme token, lighter in the dark theme.
+const COMPARED_PALETTE = ["#eb6834", "#1baf7a", "#eda100", "#e87ba4", "var(--color-series-violet)", "#008300", "#e34948"];
 const OVERFLOW_COLOR = "#8a949a";
 
 /** Colours for `count` compared periods, newest first: grey for one, distinct hues for more. */

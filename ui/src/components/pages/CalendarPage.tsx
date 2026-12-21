@@ -289,7 +289,7 @@ function DayCell({ date, day, metric, maxMetric, selected, onSelect, compact }: 
       {!compact && (
         <>
           {day && <span className="mt-auto pt-1 text-xs font-semibold leading-tight sm:text-sm">{formatMetric(metric, amount)}</span>}
-          {day && <span className="text-xs leading-tight text-mute">{day.totals.count} {day.totals.count === 1 ? "activity" : "activities"}</span>}
+          {day && <span className="text-xs leading-tight text-day-mute">{day.totals.count} {day.totals.count === 1 ? "activity" : "activities"}</span>}
         </>
       )}
       {compact && day && <span className="mx-auto mt-0.5 size-1 rounded-full bg-ink" aria-hidden="true" />}

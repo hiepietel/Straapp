@@ -23,6 +23,10 @@
   --color-scrim: #1b2125;
   /* Thin outline that keeps colour swatches apart from the background. */
   --color-edge: rgb(0 0 0 / 0.2);
+  /* Secondary text inside calendar days, which sit on line plus a green tint. */
+  --color-day-mute: #5c676e;
+  /* Violet chart series (cadence, gear palette); a lighter variant in the dark theme. */
+  --color-series-violet: #4a3aa7;
 }
 
 /* Condensed, tabular numerals for stats */
@@ -52,6 +56,8 @@
       --color-ink-strong: #ffffff;
       --color-scrim: #000000;
       --color-edge: rgb(255 255 255 / 0.3);
+      --color-day-mute: #c8cfd2;
+      --color-series-violet: #8b7ef0;
     }
   }
 
