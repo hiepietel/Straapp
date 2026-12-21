@@ -1,5 +1,4 @@
 using System.Threading.Channels;
-using Straapp.Application.Strava;
 using Straapp.Application.Sync;
 
 namespace Straapp.Api.Sync;
@@ -53,30 +52,21 @@ public sealed class SyncWorker(SyncQueue queue, IServiceScopeFactory scopes) : B
 /// </summary>
 public sealed class ScheduledSyncWorker(
     SyncQueue queue,
-    IStravaAuthService auth,
-    IConfiguration configuration,
+    SyncSchedule schedule,
     TimeProvider time,
     ILogger<ScheduledSyncWorker> logger) : BackgroundService
 {
-    private static readonly TimeSpan CheckEvery = TimeSpan.FromMinutes(1);
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!configuration.GetValue("Sync:Enabled", true)) return;
-        var interval = TimeSpan.FromHours(configuration.GetValue("Sync:IntervalHours", 6.0));
+        if (!schedule.Enabled) return;
 
-        DateTimeOffset? lastRun = null;
-        using var timer = new PeriodicTimer(CheckEvery, time);
+        using var timer = new PeriodicTimer(SyncSchedule.CheckEvery, time);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            // The Strava session lives in memory: nothing to sync with until someone logs in.
-            if (!auth.IsSignedIn) continue;
-            if (lastRun is { } last && time.GetUtcNow() - last < interval) continue;
-
-            if (queue.TryStart(new SyncRequest(Year: null, Force: false)))
+            if (schedule.IsDue() && queue.TryStart(new SyncRequest(Year: null, Force: false)))
             {
-                lastRun = time.GetUtcNow();
-                logger.LogInformation("Scheduled sync of the whole history started; next one in {Interval}", interval);
+                schedule.MarkStarted();
+                logger.LogInformation("Scheduled sync of the whole history started; next one in {Interval}", schedule.Interval);
             }
         }
     }

@@ -8,6 +8,7 @@ import DevicesPage from "./components/pages/DevicesPage";
 import CalendarPage from "./components/pages/CalendarPage";
 import HeatmapPage from "./components/pages/HeatmapPage";
 import InsightsPage from "./components/pages/InsightsPage";
+import SyncPage from "./components/pages/SyncPage";
 import Header from "./components/organisms/Header";
 import VersionFooter from "./components/molecules/VersionFooter";
 import { useAthlete } from "./hooks/useAthlete";
@@ -69,6 +70,7 @@ function Screens({ onLogout }: ScreensProps) {
       {route.name === "calendar" && <CalendarPage />}
       {route.name === "heatmap" && <HeatmapPage />}
       {route.name === "insights" && <InsightsPage />}
+      {route.name === "sync" && <SyncPage />}
       <VersionFooter ui={uiVersion} api={apiVersion} />
     </>
   );
