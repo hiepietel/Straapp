@@ -16,13 +16,16 @@ internal sealed class FakeActivityRepository : IActivityRepository
 {
     public List<DailyTotals> DailyTotals { get; } = [];
     public List<ActivityUsage> Usage { get; } = [];
-    public List<ActivityRoute> Routes { get; } = [];
+    /// <summary>Per athlete, oldest first.</summary>
+    public Dictionary<long, List<ActivityRoute>> Routes { get; } = [];
     public List<ActivityFacts> Facts { get; } = [];
     public HashSet<long> StoredIds { get; } = [];
     public List<Activity> Replaced { get; } = [];
 
-    /// <summary>What <see cref="GetRoutesAsync"/> was last asked for.</summary>
-    public (DateOnly? From, DateOnly? To) RoutesRange { get; private set; }
+    public DateTimeOffset? LastSyncedAt { get; set; }
+    /// <summary>How often <see cref="GetVersionAsync"/> and <see cref="GetRoutesAsync"/> were called.</summary>
+    public int VersionReads { get; private set; }
+    public int RouteLoads { get; private set; }
 
     public Task<IReadOnlySet<long>> GetIdsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlySet<long>>(StoredIds);
@@ -53,10 +56,19 @@ internal sealed class FakeActivityRepository : IActivityRepository
             .Where(a => to is null || a.Date < to)
             .ToList());
 
-    public Task<IReadOnlyList<ActivityRoute>> GetRoutesAsync(long athleteId, DateOnly? from, DateOnly? to, CancellationToken ct = default)
+    public async Task<IReadOnlyList<ActivityRoute>> GetRoutesAsync(long athleteId, CancellationToken ct = default)
     {
-        RoutesRange = (from, to);
-        return Task.FromResult<IReadOnlyList<ActivityRoute>>(Routes);
+        RouteLoads++;
+        // Really asynchronous, like the database, so concurrent callers overlap.
+        await Task.Yield();
+        ct.ThrowIfCancellationRequested();
+        return Routes.GetValueOrDefault(athleteId) ?? [];
+    }
+
+    public Task<ActivitiesVersion> GetVersionAsync(long athleteId, CancellationToken ct = default)
+    {
+        VersionReads++;
+        return Task.FromResult(new ActivitiesVersion(Routes.GetValueOrDefault(athleteId)?.Count ?? 0, LastSyncedAt));
     }
 
     public Task<IReadOnlyList<ActivityFacts>> GetFactsAsync(long athleteId, CancellationToken ct = default) =>

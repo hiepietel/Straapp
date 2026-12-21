@@ -155,22 +155,17 @@ internal sealed class ActivityRepository(StraappDbContext db) : IActivityReposit
             .ToList();
     }
 
-    public async Task<IReadOnlyList<ActivityRoute>> GetRoutesAsync(
-        long athleteId, DateOnly? from, DateOnly? to, CancellationToken ct = default)
-    {
-        var query = db.Activities.Where(a => a.AthleteId == athleteId && a.SummaryPolyline != null && a.SummaryPolyline != "");
-        if (from is { } f)
-        {
-            var start = f.ToDateTime(TimeOnly.MinValue);
-            query = query.Where(a => a.StartDateLocal >= start);
-        }
-        if (to is { } t)
-        {
-            var end = t.ToDateTime(TimeOnly.MinValue);
-            query = query.Where(a => a.StartDateLocal < end);
-        }
+    public async Task<ActivitiesVersion> GetVersionAsync(long athleteId, CancellationToken ct = default) =>
+        await db.Activities
+            .Where(a => a.AthleteId == athleteId)
+            .GroupBy(a => a.AthleteId)
+            .Select(g => new ActivitiesVersion(g.Count(), g.Max(a => a.SyncedAt)))
+            .SingleOrDefaultAsync(ct) ?? new ActivitiesVersion(0, null);
 
-        var rows = await query
+    public async Task<IReadOnlyList<ActivityRoute>> GetRoutesAsync(long athleteId, CancellationToken ct = default)
+    {
+        var rows = await db.Activities
+            .Where(a => a.AthleteId == athleteId && a.SummaryPolyline != null && a.SummaryPolyline != "")
             .OrderBy(a => a.StartDateLocal)
             .Select(a => new { a.Id, a.Name, a.SportType, a.Type, a.StartDateLocal, a.Distance, a.GearId, a.SummaryPolyline })
             .ToListAsync(ct);

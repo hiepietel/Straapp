@@ -34,15 +34,19 @@ public interface IActivityRepository
     Task<IReadOnlyList<ActivityUsage>> GetUsageAsync(
         long athleteId, CancellationToken ct = default, DateOnly? from = null, DateOnly? to = null);
 
-    /// <summary>
-    /// The athlete's activities that have a route, on local days in [<paramref name="from"/>, <paramref name="to"/>)
-    /// (either side open when null); oldest first.
-    /// </summary>
-    Task<IReadOnlyList<ActivityRoute>> GetRoutesAsync(long athleteId, DateOnly? from, DateOnly? to, CancellationToken ct = default);
+    /// <summary>The athlete's activities that have a route; oldest first.</summary>
+    Task<IReadOnlyList<ActivityRoute>> GetRoutesAsync(long athleteId, CancellationToken ct = default);
+
+    /// <summary>Tells whether any of the athlete's activities was added, replaced or removed, without loading them.</summary>
+    Task<ActivitiesVersion> GetVersionAsync(long athleteId, CancellationToken ct = default);
 
     /// <summary>Every stored activity of the athlete, just the figures the general statistics need; oldest first.</summary>
     Task<IReadOnlyList<ActivityFacts>> GetFactsAsync(long athleteId, CancellationToken ct = default);
 }
+
+/// <summary>Equal as long as the athlete's stored activities are the same.</summary>
+/// <param name="LastSyncedAt">When the latest one was stored; null with none.</param>
+public sealed record ActivitiesVersion(int Count, DateTimeOffset? LastSyncedAt);
 
 /// <summary>One activity's headline figures.</summary>
 /// <param name="StartLocal">Wall-clock time where it happened.</param>
