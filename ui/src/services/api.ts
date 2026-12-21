@@ -21,14 +21,14 @@ export class ApiError extends Error {
 export type QueryParams = Record<string, string | number | readonly (string | number)[] | undefined>;
 
 /** GET from the Straapp API (Vite proxies /api in dev), with the login token. */
-export function apiGet<T>(path: string, params: QueryParams = {}): Promise<T> {
+export function apiGet<T>(path: string, params: QueryParams = {}, signal?: AbortSignal): Promise<T> {
   const query = new URLSearchParams(
     Object.entries(params).flatMap(([key, value]) =>
       value === undefined ? [] : (Array.isArray(value) ? value : [value]).map((v) => [key, String(v)])
     )
   ).toString();
 
-  return request<T>("GET", `${path}${query ? `?${query}` : ""}`);
+  return request<T>("GET", `${path}${query ? `?${query}` : ""}`, signal);
 }
 
 /** POST to the Straapp API, without a body, with the login token. */
@@ -36,11 +36,12 @@ export function apiPost<T>(path: string): Promise<T> {
   return request<T>("POST", path);
 }
 
-async function request<T>(method: "GET" | "POST", url: string): Promise<T> {
+async function request<T>(method: "GET" | "POST", url: string, signal?: AbortSignal): Promise<T> {
   const token = getAccessToken();
   const res = await fetch(url, {
     method,
     headers: { Accept: "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
+    ...(signal && { signal }),
   });
 
   if (res.status === 401) {

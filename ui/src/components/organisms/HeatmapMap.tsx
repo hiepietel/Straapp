@@ -1,24 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import Notice from "../molecules/Notice";
 import HeatmapControls from "../molecules/HeatmapControls";
 import HeatmapLegend from "../molecules/HeatmapLegend";
 import type { AreaSurfaceStatus } from "../molecules/HeatmapLegend";
 import { MAP_HEIGHTS, useHeatmapPreferences } from "../../hooks/useHeatmapPreferences";
+import type { HeatColorMode } from "../../hooks/useHeatmapPreferences";
+import { useLoaded } from "../../hooks/useLoaded";
 import { activityHref } from "../../hooks/useRoute";
-import { HEAT_RAMP, rampColor } from "../../utils/colorRamp";
 import {
-  HEAT_STEPS,
-  buildHeatGrid,
-  coreBounds,
-  frequentSpots,
-  heatRuns,
-  projectionFor,
-  routesNear,
-} from "../../utils/heatmap";
+  fetchActivitiesNear,
+  fetchCoveredGround,
+  fetchHeatmapTile,
+  fetchSpots,
+  fetchSquares,
+  fetchSquaresTile,
+} from "../../services/heatmapApi";
+import { HEAT_RAMP, rampColor } from "../../utils/colorRamp";
+import { DrawnTileLayer, LayerSwitch, TileCache } from "../../utils/drawnTileLayer";
+import { HEAT_STEPS } from "../../utils/heatmap";
 import { BIKE_OVERLAYS, getBaseLayer } from "../../utils/mapStyles";
 import { fetchAreaSurfaces } from "../../utils/roadSurface";
-import { fromTile, largestSquare, tileOf, tileRing, toTile, visitedTiles } from "../../utils/squadrats";
+import { fromTile, tileRing, toTile } from "../../utils/squadrats";
+import { createTilePainter } from "../../utils/tilePainter";
+import type { TilePainter } from "../../utils/tilePainter";
 import type { AreaBounds, SurfaceWay } from "../../utils/roadSurface";
 import { SURFACE_DASH } from "../../utils/routeStyling";
 import { GROUPS } from "../../utils/sports";
@@ -27,19 +33,11 @@ import { OVERFLOW_COLOR, gearMapColor } from "../../utils/gearStats";
 import { formatDistance, formatShortDate } from "../../utils/format";
 import { getErrorMessage } from "../../utils/errors";
 import type { LatLng } from "../../utils/polyline";
-import type { HeatmapGear, HeatmapRoute } from "../../types/heatmap";
-
-/** A route with its polyline already decoded. */
-export interface MapRoute extends HeatmapRoute {
-  points: LatLng[];
-}
+import type { ActivitiesHere, HeatmapGrouping, HeatmapSource, HeatmapTile, SquaresTile } from "../../types/heatmap";
 
 export interface HeatmapMapProps {
-  routes: readonly MapRoute[];
-  /** Every gear in the report, most used first: fixes each one's colour whatever is filtered. */
-  gear: readonly HeatmapGear[];
-  /** The map re-frames itself whenever this changes (a new date range was loaded). */
-  fitKey: unknown;
+  /** What to draw; null until it is known. */
+  source: HeatmapSource | null;
 }
 
 const FIT_PADDING: L.PointTuple = [24, 24];
@@ -47,7 +45,6 @@ const FIT_PADDING: L.PointTuple = [24, 24];
 const SURFACE_MIN_ZOOM = 15;
 /** How far (screen px) a click may be from a line and still pick its activity. */
 const CLICK_TOLERANCE_PX = 8;
-const POPUP_MAX_ITEMS = 8;
 
 const SPORT_COLORS: Record<SportGroupId, string> = {
   run: "#eb6834",
@@ -58,6 +55,11 @@ const SPORT_COLORS: Record<SportGroupId, string> = {
 };
 const SPOT_COLOR = "#c2185b";
 const SQUADRAT_COLOR = "#6d28d9";
+/** Heat steps by their number, coldest first. */
+const HEAT_COLORS = Object.fromEntries(
+  Array.from({ length: HEAT_STEPS }, (_, step) => [String(step), rampColor(HEAT_RAMP, step / (HEAT_STEPS - 1))])
+);
+const GROUPINGS: Record<HeatColorMode, HeatmapGrouping> = { heat: "heat", solid: "none", sport: "sport", gear: "gear" };
 /** The grid is drawn once its tiles are at least this many screen pixels wide. */
 const GRID_MIN_TILE_PX = 12;
 
@@ -73,16 +75,16 @@ const contains = (outer: AreaBounds, inner: L.LatLngBounds) =>
   inner.getSouth() >= outer.south && inner.getNorth() <= outer.north && inner.getWest() >= outer.west && inner.getEast() <= outer.east;
 
 /** A small list of the activities under a click, built as DOM so names are never parsed as HTML. */
-function popupContent(routes: readonly MapRoute[]): HTMLElement {
+function popupContent({ count, newest }: ActivitiesHere): HTMLElement {
   const root = document.createElement("div");
   const title = document.createElement("p");
   title.className = "font-semibold mb-1";
-  title.textContent = routes.length === 1 ? "1 activity here" : `${routes.length} activities here`;
+  title.textContent = count === 1 ? "1 activity here" : `${count.toLocaleString()} activities here`;
   root.append(title);
 
   const list = document.createElement("ul");
   list.className = "space-y-0.5";
-  for (const route of routes.slice(0, POPUP_MAX_ITEMS)) {
+  for (const route of newest) {
     const item = document.createElement("li");
     const link = document.createElement("a");
     link.href = activityHref(route.id);
@@ -95,42 +97,60 @@ function popupContent(routes: readonly MapRoute[]): HTMLElement {
     list.append(item);
   }
   root.append(list);
-  if (routes.length > POPUP_MAX_ITEMS) {
+  if (count > newest.length) {
     const more = document.createElement("p");
     more.className = "text-mute mt-1";
-    more.textContent = `and ${routes.length - POPUP_MAX_ITEMS} more`;
+    more.textContent = `and ${(count - newest.length).toLocaleString()} more`;
     root.append(more);
   }
   return root;
 }
 
+/** What the click popup says when the activities couldn't be loaded. */
+function popupError(message: string, onRetry: () => void): HTMLElement {
+  const root = document.createElement("div");
+  const text = document.createElement("p");
+  text.className = "text-alert mb-1";
+  text.textContent = `Couldn't load the activities here: ${message}`;
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "font-semibold underline";
+  retry.textContent = "Try again";
+  retry.addEventListener("click", onRetry);
+  root.append(text, retry);
+  return root;
+}
+
 // Every route on one map: coloured by how often you've been there, or by colour, sport or gear,
 // with optional road surfaces, cycling overlays and the places you usually start and finish.
-export default function HeatmapMap({ routes, gear, fitKey }: HeatmapMapProps) {
+// The lines come from the API tile by tile, only for the area in view, and are drawn by a worker.
+export default function HeatmapMap({ source }: HeatmapMapProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const routeRendererRef = useRef<L.Canvas | null>(null);
+  const painterRef = useRef<TilePainter | null>(null);
+  const routeLayersRef = useRef<LayerSwitch<HeatmapTile> | null>(null);
+  const squareLayersRef = useRef<LayerSwitch<SquaresTile> | null>(null);
   const surfaceRendererRef = useRef<L.Canvas | null>(null);
   const [prefs, setPrefs] = useHeatmapPreferences();
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  const points = useMemo(() => routes.map((r) => r.points), [routes]);
-  const projection = useMemo(() => projectionFor(points), [points]);
-  const needGrid = prefs.colorMode === "heat" || prefs.showSurface;
-  // The slow part with thousands of routes (a second or so), so only while something uses it.
-  const grid = useMemo(() => (needGrid ? buildHeatGrid(points, projection) : null), [needGrid, points, projection]);
-
-  // Latest routes for the fit button and click handler, without making them rebuild on every filter.
-  const pointsRef = useRef(points);
-  pointsRef.current = points;
-  const routesRef = useRef(routes);
-  routesRef.current = routes;
+  // Latest source for the fit button and click handler, without making them rebuild on every filter.
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
 
   const fit = useCallback(() => {
     const map = mapRef.current;
-    const bounds = coreBounds(pointsRef.current);
-    if (map && bounds) map.fitBounds(bounds, { padding: FIT_PADDING });
+    const bounds = sourceRef.current?.report.bounds;
+    if (map && bounds) {
+      map.fitBounds(
+        [
+          [bounds.south, bounds.west],
+          [bounds.north, bounds.east],
+        ],
+        { padding: FIT_PADDING }
+      );
+    }
   }, []);
 
   // The map itself, once.
@@ -141,21 +161,29 @@ export default function HeatmapMap({ routes, gear, fitKey }: HeatmapMapProps) {
     // Lines on canvases in their own panes, under markers: road surfaces go over the routes they describe.
     // Visited tiles go under everything else drawn on the map.
     map.createPane("squadrats").style.zIndex = "380";
+    map.createPane("squadrat-lines").style.zIndex = "381";
     map.createPane("routes").style.zIndex = "390";
     map.createPane("surfaces").style.zIndex = "395";
-    routeRendererRef.current = L.canvas({ pane: "routes" });
+    const painter = createTilePainter();
+    painterRef.current = painter;
+    routeLayersRef.current = new LayerSwitch(map);
+    squareLayersRef.current = new LayerSwitch(map);
     surfaceRendererRef.current = L.canvas({ pane: "surfaces" });
     const raf = requestAnimationFrame(() => map.invalidateSize());
     return () => {
       cancelAnimationFrame(raf);
       map.remove();
+      painter.close();
       mapRef.current = null;
-      routeRendererRef.current = null;
+      painterRef.current = null;
+      routeLayersRef.current = null;
+      squareLayersRef.current = null;
       surfaceRendererRef.current = null;
     };
   }, []);
 
-  // Frame the routes when a new date range arrives (and the first time).
+  // Frame the routes when a new date range arrives (and the first time), not when another filter changes.
+  const fitKey = source && `${source.filter.from ?? ""}/${source.filter.to ?? ""}`;
   useEffect(() => {
     fit();
   }, [fitKey, fit]);
@@ -187,68 +215,60 @@ export default function HeatmapMap({ routes, gear, fitKey }: HeatmapMapProps) {
     return () => layers.forEach((layer) => layer.remove());
   }, [prefs.bikeOverlays]);
 
-  // Colour groups for "by sport" / "by gear": which group each route is in, and the legend.
+  // Colour groups for "by sport" / "by gear", for the lines and the legend: each with its key in the tiles.
   const groups = useMemo(() => {
+    if (!source) return null;
+    const { sports, gear, gearIds } = source.report;
     if (prefs.colorMode === "sport") {
-      const present = new Set(routes.map((r) => r.sport));
       return (Object.keys(GROUPS) as SportGroupId[])
-        .filter((id) => present.has(id))
-        .map((id) => ({
-          label: GROUPS[id].label,
-          color: SPORT_COLORS[id],
-          lines: routes.filter((r) => r.sport === id).map((r) => r.points),
-        }));
+        .filter((id) => sports.includes(id))
+        .map((id) => ({ key: id as string, label: GROUPS[id].label, color: SPORT_COLORS[id] }));
     }
     if (prefs.colorMode === "gear") {
-      const byGear = new Map<string, MapRoute[]>();
-      for (const r of routes) {
-        const key = r.gearId ?? "";
-        const list = byGear.get(key);
-        if (list) list.push(r);
-        else byGear.set(key, [r]);
-      }
+      // Ranked before filtering, so each keeps its colour whatever is filtered.
       const known = gear
-        .map((g, rank) => ({ label: g.name, color: gearMapColor(rank), lines: (byGear.get(g.id) ?? []).map((r) => r.points) }))
-        .filter((g) => g.lines.length > 0);
-      const none = byGear.get("") ?? [];
-      return none.length ? [...known, { label: "No gear", color: OVERFLOW_COLOR, lines: none.map((r) => r.points) }] : known;
+        .map((g, rank) => ({ key: g.id, label: g.name, color: gearMapColor(rank) }))
+        .filter((g) => gearIds.includes(g.key));
+      return gearIds.includes("") ? [...known, { key: "", label: "No gear", color: OVERFLOW_COLOR }] : known;
     }
     return null;
-  }, [prefs.colorMode, routes, gear]);
+  }, [prefs.colorMode, source]);
 
-  const heat = useMemo(
-    () => (prefs.colorMode === "heat" && grid ? heatRuns(points, grid) : null),
-    [prefs.colorMode, grid, points]
+  const colors = useMemo<Record<string, string>>(() => {
+    if (prefs.colorMode === "heat") return HEAT_COLORS;
+    if (prefs.colorMode === "solid") return { all: prefs.lineColor };
+    return Object.fromEntries((groups ?? []).map((g) => [g.key, g.color]));
+  }, [prefs.colorMode, prefs.lineColor, groups]);
+
+  // The lines. Tiles already fetched are remembered until the filter or grouping changes, so changing
+  // a colour or going back to where you were asks for nothing.
+  const [routesError, setRoutesError] = useState<string | null>(null);
+  const grouping = GROUPINGS[prefs.colorMode];
+  const routeTiles = useMemo(
+    () => source && new TileCache((coords, signal) => fetchHeatmapTile(source, grouping, coords, signal)),
+    [source, grouping]
   );
-
-  // The lines. One Leaflet layer per colour, however many activities: a canvas draws that quickly.
   useEffect(() => {
-    const map = mapRef.current;
-    const renderer = routeRendererRef.current;
-    if (!map || !renderer) return;
-    const style = { renderer, weight: prefs.lineWidth, lineCap: "round", lineJoin: "round", interactive: false } as const;
-
-    const layers: L.Layer[] = [];
-    if (heat) {
-      // Coldest first, so the busiest roads are drawn on top.
-      heat.forEach((lines, step) => {
-        if (lines.length === 0) return;
-        const color = rampColor(HEAT_RAMP, step / (HEAT_STEPS - 1));
-        layers.push(L.polyline(toLeaflet(lines), { ...style, color, opacity: 0.9 }));
-      });
-    } else if (groups) {
-      // Biggest group first, so the rarer ones stay visible on top.
-      [...groups]
-        .sort((a, b) => b.lines.length - a.lines.length)
-        .forEach((g) => layers.push(L.polyline(toLeaflet(g.lines), { ...style, color: g.color, opacity: 0.8 })));
-    } else if (prefs.colorMode === "solid" && points.length) {
-      layers.push(L.polyline(toLeaflet(points), { ...style, color: prefs.lineColor, opacity: 0.8 }));
-    }
-    const group = L.layerGroup(layers).addTo(map);
-    return () => {
-      group.remove();
-    };
-  }, [heat, groups, points, prefs.colorMode, prefs.lineColor, prefs.lineWidth]);
+    const layers = routeLayersRef.current;
+    const painter = painterRef.current;
+    if (!layers || !painter || !routeTiles) return;
+    layers.show(
+      new DrawnTileLayer({
+        pane: "routes",
+        cache: routeTiles,
+        painter,
+        drawing: ({ groups: lines }, coords) => ({
+          kind: "lines",
+          coords,
+          groups: lines,
+          colors,
+          width: prefs.lineWidth,
+          opacity: grouping === "heat" ? 0.9 : 0.8,
+        }),
+        onError: setRoutesError,
+      })
+    );
+  }, [routeTiles, grouping, colors, prefs.lineWidth]);
 
   // Road surfaces: every road in view from OpenStreetMap, fetched as the map settles, for a
   // somewhat larger area so small pans don't ask again.
@@ -311,11 +331,29 @@ export default function HeatmapMap({ routes, gear, fitKey }: HeatmapMapProps) {
     // `surface` is read once to start from what's already loaded, not as a trigger.
   }, [prefs.showSurface]);
 
+  const loadGround = useMemo(
+    () =>
+      prefs.showSurface && source && surface
+        ? (signal: AbortSignal) => fetchCoveredGround(source, surface.area, signal)
+        : null,
+    [prefs.showSurface, source, surface]
+  );
+  const ground = useLoaded(loadGround);
+
   // Only the roads you've been on, and only the ones worth pointing out: paved is the default.
   useEffect(() => {
     const map = mapRef.current;
     const renderer = surfaceRendererRef.current;
-    if (!map || !renderer || !prefs.showSurface || !surface || !grid) return;
+    if (!map || !renderer || !prefs.showSurface || !surface || !ground.data) return;
+    const { kx, ky, cellM, cells } = ground.data;
+    const columns = new Map<number, Set<number>>();
+    for (let i = 0; i < cells.length; i += 2) {
+      const column = columns.get(cells[i]!);
+      if (column) column.add(cells[i + 1]!);
+      else columns.set(cells[i]!, new Set([cells[i + 1]!]));
+    }
+    const isCovered = (lat: number, lng: number) =>
+      columns.get(Math.floor((lng * kx) / cellM))?.has(Math.floor((lat * ky) / cellM)) ?? false;
 
     const ink = prefs.baseLayer === "satellite" ? "#f7f8f8" : "#1b2125";
     const lines: Record<"unpaved" | "unknown", LatLng[][]> = { unpaved: [], unknown: [] };
@@ -326,7 +364,7 @@ export default function HeatmapMap({ routes, gear, fitKey }: HeatmapMapProps) {
       for (let i = 0; i < way.points.length - 1; i++) {
         const [aLat, aLng] = way.points[i]!;
         const [bLat, bLng] = way.points[i + 1]!;
-        if (grid.countAt((aLat + bLat) / 2, (aLng + bLng) / 2) > 0) {
+        if (isCovered((aLat + bLat) / 2, (aLng + bLng) / 2)) {
           if (run.length === 0) run.push(way.points[i]!);
           run.push(way.points[i + 1]!);
         } else if (run.length) {
@@ -353,40 +391,60 @@ export default function HeatmapMap({ routes, gear, fitKey }: HeatmapMapProps) {
     return () => {
       group.remove();
     };
-  }, [surface, grid, prefs.showSurface, prefs.baseLayer, prefs.lineWidth]);
+  }, [surface, ground.data, prefs.showSurface, prefs.baseLayer, prefs.lineWidth]);
 
-  // Squadrats: every visited tile as one filled shape, the largest square outlined, and the grid.
-  const squadrats = useMemo(() => {
-    const zoom = prefs.squadratZoom;
-    if (zoom === null) return null;
-    const tiles = visitedTiles(points, zoom);
-    return { zoom, tiles, largest: largestSquare(tiles) };
-  }, [prefs.squadratZoom, points]);
+  // Squadrats: every visited tile filled in, the largest square outlined, and the grid.
+  const [squaresError, setSquaresError] = useState<string | null>(null);
+  const squadratZoom = prefs.squadratZoom;
+  const squareTiles = useMemo(
+    () =>
+      source && squadratZoom !== null
+        ? new TileCache((coords, signal) => fetchSquaresTile(source, squadratZoom, coords, signal))
+        : null,
+    [source, squadratZoom]
+  );
+  useEffect(() => {
+    const layers = squareLayersRef.current;
+    const painter = painterRef.current;
+    if (!layers || !painter) return;
+    layers.show(
+      squareTiles && squadratZoom !== null
+        ? new DrawnTileLayer({
+            pane: "squadrats",
+            cache: squareTiles,
+            painter,
+            drawing: ({ runs }, { z }) => ({
+              kind: "squares",
+              perSide: Math.max(1, 2 ** (squadratZoom - z)),
+              runs,
+              color: SQUADRAT_COLOR,
+              opacity: 0.28,
+            }),
+            onError: setSquaresError,
+          })
+        : null
+    );
+  }, [squareTiles, squadratZoom]);
+
+  const loadSquadrats = useMemo(
+    () =>
+      source && squadratZoom !== null
+        ? async (signal: AbortSignal) => ({ zoom: squadratZoom, ...(await fetchSquares(source, squadratZoom, signal)) })
+        : null,
+    [source, squadratZoom]
+  );
+  const squadrats = useLoaded(loadSquadrats);
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !squadrats) return;
-    const renderer = L.canvas({ pane: "squadrats" });
-    const { zoom, tiles, largest } = squadrats;
-    const rings = [...tiles].map((key) => {
-      const [x, y] = tileOf(key);
-      return tileRing(x, y, zoom);
-    });
-    const layers: L.Layer[] = [
-      // Nested rings make one multi-polygon: a single layer however many tiles there are.
-      L.polygon(rings.map((r) => [r]) as unknown as L.LatLngTuple[][][], {
-        renderer,
-        pane: "squadrats",
-        stroke: false,
-        fillColor: SQUADRAT_COLOR,
-        fillOpacity: 0.28,
-        interactive: false,
-      }),
-    ];
+    if (!map || !squadrats.data) return;
+    const renderer = L.canvas({ pane: "squadrat-lines" });
+    const { zoom, largest } = squadrats.data;
+    const layers: L.Layer[] = [];
     if (largest && largest.size > 1) {
       layers.push(
         L.polygon(toLeaflet([tileRing(largest.x, largest.y, zoom, largest.size)]), {
           renderer,
-          pane: "squadrats",
+          pane: "squadrat-lines",
           color: SQUADRAT_COLOR,
           weight: 3,
           fill: false,
@@ -424,26 +482,31 @@ export default function HeatmapMap({ routes, gear, fitKey }: HeatmapMapProps) {
       grid.remove();
       renderer.remove();
     };
-  }, [squadrats]);
+  }, [squadrats.data]);
 
   // Frequent start and finish spots.
-  const spots = useMemo(
+  const loadSpots = useMemo(
     () =>
-      prefs.showSpots
-        ? frequentSpots(points, projection, { kind: prefs.spotKind, radiusM: prefs.spotRadius, minCount: prefs.spotMinCount })
-        : [],
-    [prefs.showSpots, prefs.spotKind, prefs.spotRadius, prefs.spotMinCount, points, projection]
+      source && prefs.showSpots
+        ? (signal: AbortSignal) =>
+            fetchSpots(source, { kind: prefs.spotKind, radiusM: prefs.spotRadius, minCount: prefs.spotMinCount }, signal)
+        : null,
+    [source, prefs.showSpots, prefs.spotKind, prefs.spotRadius, prefs.spotMinCount]
   );
+  const spots = useLoaded(loadSpots);
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || spots.length === 0) return;
-    const markers = spots.map((spot) => {
+    if (!map || !spots.data?.length) return;
+    // On a canvas: with a small radius there can be thousands.
+    const renderer = L.canvas();
+    const markers = spots.data.map((spot) => {
       const count = spot.starts + spot.finishes;
       const parts = [
         spot.starts && `${spot.starts} ${spot.starts === 1 ? "start" : "starts"}`,
         spot.finishes && `${spot.finishes} ${spot.finishes === 1 ? "finish" : "finishes"}`,
       ].filter(Boolean);
       return L.circleMarker([spot.lat, spot.lng], {
+        renderer,
         radius: Math.min(24, 5 + 2 * Math.sqrt(count)),
         color: "#ffffff",
         weight: 2,
@@ -455,27 +518,35 @@ export default function HeatmapMap({ routes, gear, fitKey }: HeatmapMapProps) {
     const group = L.layerGroup(markers).addTo(map);
     return () => {
       group.remove();
+      renderer.remove();
     };
-  }, [spots]);
+  }, [spots.data]);
 
   // A click lists the activities that went through there.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    let request: AbortController | null = null;
     const onClick = (e: L.LeafletMouseEvent) => {
-      const all = routesRef.current;
-      const hits = routesNear(
-        all.map((r) => r.points),
-        [e.latlng.lat, e.latlng.lng],
-        CLICK_TOLERANCE_PX * metresPerPixel(map)
-      )
-        .map((i) => all[i]!)
-        .reverse(); // newest first
-      if (hits.length) L.popup({ maxWidth: 320 }).setLatLng(e.latlng).setContent(popupContent(hits)).openOn(map);
+      const shown = sourceRef.current;
+      if (!shown) return;
+      request?.abort();
+      const current = new AbortController();
+      request = current;
+      const popup = (content: HTMLElement) => L.popup({ maxWidth: 320 }).setLatLng(e.latlng).setContent(content).openOn(map);
+      fetchActivitiesNear(shown, e.latlng.lat, e.latlng.lng, CLICK_TOLERANCE_PX * metresPerPixel(map), current.signal).then(
+        (here) => {
+          if (!current.signal.aborted && here.count > 0) popup(popupContent(here));
+        },
+        (err: unknown) => {
+          if (!current.signal.aborted) popup(popupError(getErrorMessage(err), () => onClick(e)));
+        }
+      );
     };
     map.on("click", onClick);
     return () => {
       map.off("click", onClick);
+      request?.abort();
     };
   }, []);
 
@@ -502,6 +573,14 @@ export default function HeatmapMap({ routes, gear, fitKey }: HeatmapMapProps) {
     }
   }, []);
 
+  // Anything that didn't load leaves a gap in the map: say so, and offer to load just that again.
+  const loadError = routesError ?? squaresError ?? squadrats.error ?? spots.error ?? ground.error;
+  const retry = () => {
+    if (routesError) routeLayersRef.current?.current?.retryFailed();
+    if (squaresError) squareLayersRef.current?.current?.retryFailed();
+    [squadrats, spots, ground].filter((loaded) => loaded.error).forEach((loaded) => loaded.retry());
+  };
+
   const heightClass = MAP_HEIGHTS[prefs.height] ?? MAP_HEIGHTS[1];
 
   return (
@@ -516,22 +595,32 @@ export default function HeatmapMap({ routes, gear, fitKey }: HeatmapMapProps) {
         isFullscreen={isFullscreen}
         onToggleFullscreen={canFullscreen ? toggleFullscreen : undefined}
       />
+      {loadError && (
+        <Notice tone="error" actionLabel="Try again" onAction={retry}>
+          Part of the map couldn't be loaded: {loadError}
+        </Notice>
+      )}
       {/* Sizing lives on this wrapper: Leaflet adds its own classes to the map container. */}
       <div className={`relative ${isFullscreen ? "min-h-0 flex-1" : `${heightClass} min-h-80`}`}>
         <div ref={containerRef} className="size-full" aria-label="Map of every route" />
         <HeatmapLegend
-          heat={heat && grid ? { ramp: HEAT_RAMP, max: grid.max } : null}
+          heat={source && prefs.colorMode === "heat" ? { ramp: HEAT_RAMP, max: source.report.busiestCount } : null}
           groups={groups?.map(({ label, color }) => ({ label, color })) ?? null}
           surfaceStatus={surfaceStatus}
           surfaceError={surfaceError}
-          showSpots={prefs.showSpots && spots.length > 0}
+          showSpots={prefs.showSpots && !!spots.data?.length}
           spotColor={SPOT_COLOR}
           squadrats={
-            squadrats && {
-              label: squadrats.zoom === 14 ? "Squadrats" : squadrats.zoom === 17 ? "Squadratinhos" : `Zoom ${squadrats.zoom} tiles`,
+            squadrats.data && {
+              label:
+                squadrats.data.zoom === 14
+                  ? "Squadrats"
+                  : squadrats.data.zoom === 17
+                    ? "Squadratinhos"
+                    : `Zoom ${squadrats.data.zoom} tiles`,
               color: SQUADRAT_COLOR,
-              count: squadrats.tiles.size,
-              largest: squadrats.largest?.size ?? 0,
+              count: squadrats.data.count,
+              largest: squadrats.data.largest?.size ?? 0,
             }
           }
         />

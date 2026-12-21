@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { DEFAULT_ROUTE_COLOR, isBaseLayerId, isBikeOverlayId, isHexColor } from "../utils/mapStyles";
 import type { BaseLayerId, BikeOverlayId } from "../utils/mapStyles";
-import type { SpotKind } from "../utils/heatmap";
+import type { SpotKind } from "../types/heatmap";
 import { SQUADRAT_ZOOMS } from "../utils/squadrats";
 import type { SquadratZoom } from "../utils/squadrats";
 

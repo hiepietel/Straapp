@@ -1,4 +1,11 @@
 import type { LatLng } from "./polyline";
+import type { Spot, SpotKind } from "../types/heatmap";
+
+/*
+ * What the heatmap counts, worked out in the browser. The API does this for real data
+ * (Straapp.Application/Heatmap); this version serves the demo, and is what the API's tests compare with
+ * (api/tests/Straapp.UnitTests/Heatmap/make-reference.mjs), so keep the two in step.
+ */
 
 /**
  * Edge of a heat cell, metres: about a road's width plus GPS error, so two passes along the
@@ -145,17 +152,6 @@ export function heatRuns(routes: readonly (readonly LatLng[])[], grid: HeatGrid)
     if (run.length > 1) byStep[runStep]!.push(run);
   }
   return byStep;
-}
-
-/** Which ends of an activity count towards the frequent spots. */
-export type SpotKind = "start" | "finish" | "both";
-
-/** A place many activities start or finish at. */
-export interface Spot {
-  lat: number;
-  lng: number;
-  starts: number;
-  finishes: number;
 }
 
 interface SpotCell {

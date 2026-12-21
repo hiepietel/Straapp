@@ -1,4 +1,5 @@
 import type { LatLng } from "./polyline";
+import type { TileSquare } from "../types/heatmap";
 
 /*
  * Squadrats: the tiles of the standard web-map grid (the same x/y/zoom every tile server uses),
@@ -61,13 +62,6 @@ export function visitedTiles(routes: readonly (readonly LatLng[])[], zoom: numbe
     }
   }
   return tiles;
-}
-
-/** A square block of tiles: its top-left tile and how many tiles along each side. */
-export interface TileSquare {
-  x: number;
-  y: number;
-  size: number;
 }
 
 /**

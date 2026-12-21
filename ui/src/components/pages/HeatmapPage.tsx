@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import DashboardTemplate from "../templates/DashboardTemplate";
 import HeatmapMap from "../organisms/HeatmapMap";
-import type { MapRoute } from "../organisms/HeatmapMap";
 import PeriodFilter, { defaultPeriod, periodDays } from "../molecules/PeriodFilter";
 import PillMultiSelect from "../molecules/PillMultiSelect";
 import SportTypeFilter from "../molecules/SportTypeFilter";
@@ -9,8 +8,8 @@ import Notice from "../molecules/Notice";
 import Spinner from "../atoms/Spinner";
 import { useHeatmap } from "../../hooks/useHeatmap";
 import { isDemo } from "../../services/auth";
-import { decodePolyline } from "../../utils/polyline";
 import { formatDistance } from "../../utils/format";
+import type { HeatmapFilter } from "../../types/heatmap";
 
 export default function HeatmapPage() {
   const [period, setPeriod] = useState(() => defaultPeriod("12m"));
@@ -18,35 +17,19 @@ export default function HeatmapPage() {
   const [gearIds, setGearIds] = useState<ReadonlySet<string>>(new Set());
 
   const { from, to } = periodDays(period);
-  const { report, status, error, retry } = useHeatmap({ from, to });
-
-  // Decoded once per load; the filters below only pick from these.
-  const decoded = useMemo<MapRoute[]>(
-    () =>
-      (report?.routes ?? [])
-        .map((r) => ({ ...r, points: decodePolyline(r.polyline) }))
-        .filter((r) => r.points.length >= 2),
-    [report]
+  // The API ignores a choice that isn't in this date range (e.g. a bike you didn't ride then).
+  const filter = useMemo<HeatmapFilter>(
+    () => ({ from, to, sportTypes: [...sportTypes], gearIds: [...gearIds] }),
+    [from, to, sportTypes, gearIds]
   );
+  const { source, status, error, retry } = useHeatmap(filter);
+  const report = source?.report;
 
-  const presentTypes = useMemo(() => [...new Set(decoded.map((r) => r.sportType))], [decoded]);
+  const presentTypes = report?.sportTypes ?? [];
   const gearOptions = useMemo(
     () => (report?.gear ?? []).map((g) => ({ id: g.id, label: g.retired ? `${g.name} (retired)` : g.name })),
     [report]
   );
-
-  // A choice that isn't in this date range (e.g. a bike you didn't ride then) is ignored, not applied.
-  const visible = useMemo(() => {
-    const sportFilter = new Set([...sportTypes].filter((t) => presentTypes.includes(t)));
-    const gearFilter = new Set([...gearIds].filter((g) => gearOptions.some((o) => o.id === g)));
-    return decoded.filter(
-      (r) =>
-        (sportFilter.size === 0 || sportFilter.has(r.sportType)) &&
-        (gearFilter.size === 0 || (r.gearId !== null && gearFilter.has(r.gearId)))
-    );
-  }, [decoded, sportTypes, gearIds, presentTypes, gearOptions]);
-
-  const distance = visible.reduce((sum, r) => sum + r.distance, 0);
 
   return (
     <DashboardTemplate
@@ -77,8 +60,8 @@ export default function HeatmapPage() {
           <p className="num flex items-center gap-3 text-sm text-mute" aria-live="polite">
             {report && (
               <span>
-                {visible.length.toLocaleString()} {visible.length === 1 ? "activity" : "activities"} ·{" "}
-                {formatDistance(distance)}
+                {report.activities.toLocaleString()} {report.activities === 1 ? "activity" : "activities"} ·{" "}
+                {formatDistance(report.distance)}
               </span>
             )}
             {status === "loading" && <Spinner label={report ? "Updating" : "Loading your routes"} />}
@@ -86,12 +69,12 @@ export default function HeatmapPage() {
         </div>
       }
     >
-      {report && decoded.length === 0 && status === "ready" && (
+      {report?.activities === 0 && status === "ready" && (
         <div className="mb-4">
           <Notice>No activities with a route in this date range.</Notice>
         </div>
       )}
-      <HeatmapMap routes={visible} gear={report?.gear ?? []} fitKey={report} />
+      <HeatmapMap source={source} />
     </DashboardTemplate>
   );
 }

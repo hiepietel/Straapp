@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<WeatherService>();
         services.AddScoped<WeatherSyncService>();
 
+        services.AddSingleton<HeatmapCache>();
         services.AddSingleton<SyncStatus>();
         services.AddSingleton<SyncSchedule>();
         services.AddScoped<SyncHistory>();

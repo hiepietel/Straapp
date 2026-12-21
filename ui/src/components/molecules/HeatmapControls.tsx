@@ -6,7 +6,7 @@ import { BASE_LAYERS, BIKE_OVERLAYS } from "../../utils/mapStyles";
 import type { BaseLayerId, BikeOverlayId } from "../../utils/mapStyles";
 import { HEAT_COLOR_MODES, MAP_HEIGHTS, SPOT_MIN_COUNTS, SPOT_RADII } from "../../hooks/useHeatmapPreferences";
 import type { HeatColorMode, HeatmapPreferences } from "../../hooks/useHeatmapPreferences";
-import type { SpotKind } from "../../utils/heatmap";
+import type { SpotKind } from "../../types/heatmap";
 import { SQUADRAT_ZOOMS, squadratLabel } from "../../utils/squadrats";
 import type { SquadratZoom } from "../../utils/squadrats";
 

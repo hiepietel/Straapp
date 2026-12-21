@@ -19,6 +19,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Heatmap\reference.json" LogicalName="heatmap-reference.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Straapp.Application\Straapp.Application.csproj" />
     <ProjectReference Include="..\..\src\Straapp.Infrastructure\Straapp.Infrastructure.csproj" />
   </ItemGroup>
