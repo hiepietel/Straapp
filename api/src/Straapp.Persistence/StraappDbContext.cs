@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Straapp.Domain.Activities;
 using Straapp.Domain.Athletes;
+using Straapp.Domain.Sync;
 
 namespace Straapp.Persistence;
 
@@ -18,6 +19,7 @@ public sealed class StraappDbContext(DbContextOptions<StraappDbContext> options)
     public DbSet<ActivityKudo> ActivityKudos => Set<ActivityKudo>();
     public DbSet<ActivityWeather> ActivityWeather => Set<ActivityWeather>();
     public DbSet<WeatherSample> WeatherSamples => Set<WeatherSample>();
+    public DbSet<SyncRun> SyncRuns => Set<SyncRun>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(StraappDbContext).Assembly);

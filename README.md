@@ -40,7 +40,7 @@ cd ui && npm run dev
 ```
 
 Log in on the web app. About a minute later the API starts syncing your whole history, newest first;
-follow it on the **Sync** page, where you can also start a sync yourself (or with `GET /api/sync/status` in Swagger).
+follow it on the **Sync** page, which also lists past syncs and where you can start one yourself (or with `GET /api/sync/status` in Swagger).
 
 Unit tests (they also run in CI and in the API's Docker build, so a failing test stops a deploy):
 

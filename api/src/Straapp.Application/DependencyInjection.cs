@@ -31,6 +31,7 @@ public static class DependencyInjection
 
         services.AddSingleton<SyncStatus>();
         services.AddSingleton<SyncSchedule>();
+        services.AddScoped<SyncHistory>();
         services.AddScoped<ActivitySyncService>();
         return services;
     }

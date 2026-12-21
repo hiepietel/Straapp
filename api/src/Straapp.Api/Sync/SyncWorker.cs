@@ -1,10 +1,11 @@
 using System.Threading.Channels;
 using Straapp.Application.Sync;
+using Straapp.Domain.Sync;
 
 namespace Straapp.Api.Sync;
 
 /// <param name="Year">Null syncs the whole history.</param>
-public sealed record SyncRequest(int? Year, bool Force);
+public sealed record SyncRequest(int? Year, bool Force, SyncSource Source);
 
 /// <summary>Hands sync requests to <see cref="SyncWorker"/>. Holds at most one, and none while a sync runs.</summary>
 public sealed class SyncQueue(SyncStatus status, TimeProvider time)
@@ -39,7 +40,7 @@ public sealed class SyncWorker(SyncQueue queue, IServiceScopeFactory scopes) : B
         {
             await using var scope = scopes.CreateAsyncScope();
             var sync = scope.ServiceProvider.GetRequiredService<ActivitySyncService>();
-            await sync.SyncAsync(request.Year, request.Force, stoppingToken);
+            await sync.SyncAsync(request.Year, request.Force, request.Source, stoppingToken);
         }
     }
 }
@@ -63,7 +64,7 @@ public sealed class ScheduledSyncWorker(
         using var timer = new PeriodicTimer(SyncSchedule.CheckEvery, time);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            if (schedule.IsDue() && queue.TryStart(new SyncRequest(Year: null, Force: false)))
+            if (schedule.IsDue() && queue.TryStart(new SyncRequest(Year: null, Force: false, SyncSource.Scheduled)))
             {
                 schedule.MarkStarted();
                 logger.LogInformation("Scheduled sync of the whole history started; next one in {Interval}", schedule.Interval);

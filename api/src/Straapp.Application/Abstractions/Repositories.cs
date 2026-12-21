@@ -1,5 +1,6 @@
 using Straapp.Domain.Activities;
 using Straapp.Domain.Athletes;
+using Straapp.Domain.Sync;
 
 namespace Straapp.Application.Abstractions;
 
@@ -113,4 +114,20 @@ public interface IAthleteRepository
     Task<IReadOnlyList<Gear>> GetGearAsync(long athleteId, CancellationToken ct = default);
 
     Task UpsertGearAsync(Gear gear, CancellationToken ct = default);
+}
+
+/// <summary>The history of syncs.</summary>
+public interface ISyncRunRepository
+{
+    /// <summary>Stores the run: a new one (which gets its id) or changes to one stored before.</summary>
+    Task SaveAsync(SyncRun run, CancellationToken ct = default);
+
+    /// <summary>Marks every running run as failed with <paramref name="message"/>; returns how many there were.</summary>
+    Task<int> FailRunningAsync(string message, CancellationToken ct = default);
+
+    /// <summary>Deletes all but the newest <paramref name="keep"/> runs.</summary>
+    Task DeleteOldestAsync(int keep, CancellationToken ct = default);
+
+    /// <summary>Newest first.</summary>
+    Task<IReadOnlyList<SyncRun>> GetPageAsync(int skip, int take, CancellationToken ct = default);
 }

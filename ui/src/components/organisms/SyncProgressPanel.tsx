@@ -1,14 +1,8 @@
 import StatItem from "../molecules/StatItem";
+import SyncErrorList from "../molecules/SyncErrorList";
 import { formatDateTime } from "../../utils/format";
-import type { SyncProgress, SyncState } from "../../types/sync";
-
-const STATE_LABELS: Record<SyncState, string> = {
-  idle: "Idle",
-  queued: "Queued",
-  running: "Running",
-  completed: "Completed",
-  failed: "Failed",
-};
+import { SYNC_STATE_LABELS } from "../../utils/sync";
+import type { SyncProgress } from "../../types/sync";
 
 export interface SyncProgressPanelProps {
   progress: SyncProgress;
@@ -22,7 +16,7 @@ export default function SyncProgressPanel({ progress }: SyncProgressPanelProps) 
   if (!startedAt) {
     return (
       <section aria-label="Sync status" className="rounded-lg border border-line bg-chalk p-4">
-        <p className="text-xl font-bold">{STATE_LABELS[state]}</p>
+        <p className="text-xl font-bold">{SYNC_STATE_LABELS[state]}</p>
         <p className="mt-1 text-mute">No sync since the API started</p>
       </section>
     );
@@ -34,7 +28,7 @@ export default function SyncProgressPanel({ progress }: SyncProgressPanelProps) 
         {busy ? "Current sync" : "Last sync"} · {year ?? "whole history"}
       </h2>
       <p role="status" className={`mt-1 text-xl font-bold ${state === "failed" ? "text-alert" : ""}`}>
-        {STATE_LABELS[state]}
+        {SYNC_STATE_LABELS[state]}
       </p>
       {message && <p className={`mt-1 text-sm break-words ${state === "failed" ? "text-alert" : ""}`}>{message}</p>}
 
@@ -64,16 +58,7 @@ export default function SyncProgressPanel({ progress }: SyncProgressPanelProps) 
         </p>
       )}
 
-      {errors.length > 0 && (
-        <div className="mt-4 border-t border-line pt-4 text-sm">
-          <h3 className="font-semibold text-alert">Errors ({errors.length})</h3>
-          <ul className="mt-2 max-h-64 list-disc space-y-1 overflow-y-auto pl-5 break-words">
-            {errors.map((error, i) => (
-              <li key={i}>{error}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {errors.length > 0 && <SyncErrorList errors={errors} />}
     </section>
   );
 }

@@ -68,6 +68,12 @@ if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
     await app.Services.MigrateDatabaseAsync();
 }
 
+// After the migrations, and before app.Run() starts the workers: whatever still says "running" was cut off.
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    await scope.ServiceProvider.GetRequiredService<SyncHistory>().CloseInterruptedAsync();
+}
+
 app.UseAuthentication();
 app.UseAuthorization();
 
