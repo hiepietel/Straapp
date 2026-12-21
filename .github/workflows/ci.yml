@@ -1,6 +1,6 @@
 # Checks every change: the app version is consistent (and raised on PRs to main and pushes to develop/main), the API builds
-# and its unit tests pass, the web app builds and typechecks, and both Docker images build (the API's image runs the
-# unit tests too).
+# and its unit tests pass, the web app builds and typechecks, its nginx config is valid, and both Docker images build
+# (the API's image runs the unit tests too).
 # Nothing is deployed from GitHub: you deploy from your own machine with infra/deploy.sh.
 name: CI
 
@@ -68,6 +68,14 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
+      # The Docker build only copies the nginx template; this renders it the way the image does on start and checks the
+      # syntax. nginx resolves the upstream's name while loading, hence an IP address.
+      - name: Check the nginx config
+        run: |
+          image=$(awk '$1 == "FROM" && $2 ~ /nginx/ { print $2 }' Dockerfile)
+          docker run --rm -e API_UPSTREAM=http://127.0.0.1:8080 \
+            -v "$PWD/nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro" \
+            "$image" nginx -t
 
   images:
     name: Docker image (${{ matrix.app }})
