@@ -20,7 +20,8 @@ export const SERIES_COLORS: Record<SeriesKey, string> = {
   speed: "#1baf7a",
   heartrate: "#e34948",
   watts: "#eda100",
-  cadence: "#4a3aa7",
+  // Theme-aware (a lighter violet in the dark theme), resolved by CSS in the SVG.
+  cadence: "var(--color-series-violet)",
 };
 
 const SPEED_LABEL: Record<SportGroupId, string> = {

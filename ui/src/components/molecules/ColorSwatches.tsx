@@ -7,7 +7,7 @@ export interface ColorSwatchesProps {
   label?: string;
 }
 
-const SWATCH = "size-6 shrink-0 rounded-full border border-black/20 transition-shadow";
+const SWATCH = "size-6 shrink-0 rounded-full border border-edge transition-shadow";
 const SELECTED = "ring-2 ring-ink ring-offset-2 ring-offset-chalk";
 
 // The preset line colours, plus the browser's own picker for any other.

@@ -128,14 +128,14 @@ export default function CalendarPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <FilterTabs options={VIEW_OPTIONS} value={view} onChange={changeView} label="Calendar view" />
             <div className="flex items-center gap-2">
-              <button type="button" aria-label="Previous period" title="Previous period" onClick={() => move(-1)} className="rounded-md border border-line bg-chalk p-2 hover:bg-white">
+              <button type="button" aria-label="Previous period" title="Previous period" onClick={() => move(-1)} className="rounded-md border border-line bg-chalk p-2 hover:bg-raised">
                 <ChevronLeft className="size-4" aria-hidden="true" />
               </button>
               <p className="min-w-36 text-center font-semibold" aria-live="polite">{periodLabel(from, to, view)}</p>
-              <button type="button" aria-label="Next period" title="Next period" onClick={() => move(1)} className="rounded-md border border-line bg-chalk p-2 hover:bg-white">
+              <button type="button" aria-label="Next period" title="Next period" onClick={() => move(1)} className="rounded-md border border-line bg-chalk p-2 hover:bg-raised">
                 <ChevronRight className="size-4" aria-hidden="true" />
               </button>
-              <button type="button" onClick={() => { setAnchor(today); setSelectedDate(today); }} className="rounded-md border border-line bg-chalk px-3 py-2 text-sm font-semibold hover:bg-white">
+              <button type="button" onClick={() => { setAnchor(today); setSelectedDate(today); }} className="rounded-md border border-line bg-chalk px-3 py-2 text-sm font-semibold hover:bg-raised">
                 Today
               </button>
             </div>
@@ -289,7 +289,7 @@ function DayCell({ date, day, metric, maxMetric, selected, onSelect, compact }: 
       {!compact && (
         <>
           {day && <span className="mt-auto pt-1 text-xs font-semibold leading-tight sm:text-sm">{formatMetric(metric, amount)}</span>}
-          {day && <span className="text-xs leading-tight text-mute">{day.totals.count} {day.totals.count === 1 ? "activity" : "activities"}</span>}
+          {day && <span className="text-xs leading-tight text-day-mute">{day.totals.count} {day.totals.count === 1 ? "activity" : "activities"}</span>}
         </>
       )}
       {compact && day && <span className="mx-auto mt-0.5 size-1 rounded-full bg-ink" aria-hidden="true" />}

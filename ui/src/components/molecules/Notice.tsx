@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 const TONES = {
   info: "border-line bg-chalk text-ink",
-  error: "border-alert/40 bg-white text-alert",
+  error: "border-alert/40 bg-raised text-alert",
 } as const;
 
 export type NoticeTone = keyof typeof TONES;

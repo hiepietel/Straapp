@@ -13,7 +13,7 @@ const GROUP_IDS = Object.keys(GROUPS) as SportGroupId[];
 const PILL = "rounded-full px-4 py-1.5 text-sm font-semibold transition-colors border";
 const ON = "bg-ink text-chalk border-ink";
 const PART = "bg-chalk text-ink border-ink";
-const OFF = "bg-chalk text-ink hover:bg-white border-line";
+const OFF = "bg-chalk text-ink hover:bg-raised border-line";
 const SUB_PILL = "rounded-full px-3 py-1 text-xs font-semibold transition-colors border";
 
 // Sports in two levels: a group (Rides) picks all its types at once; once a group with more

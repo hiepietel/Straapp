@@ -24,7 +24,7 @@ export default function ColumnsFilter({ value, onChange }: ColumnsFilterProps) {
               aria-pressed={active}
               onClick={() => onChange(n)}
               className={`num size-8 rounded-full text-sm font-semibold transition-colors ${
-                active ? "bg-ink text-chalk" : "bg-chalk text-ink hover:bg-white border border-line"
+                active ? "bg-ink text-chalk" : "bg-chalk text-ink hover:bg-raised border border-line"
               }`}
             >
               {n}

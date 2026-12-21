@@ -113,7 +113,7 @@ export default function Header({ athlete, route, onLogout }: HeaderProps) {
 
       {/* The drawer: always rendered so it can slide, but inert and hidden from AT when closed. */}
       <div
-        className={`fixed inset-0 z-[1200] bg-ink/40 transition-opacity motion-reduce:transition-none ${
+        className={`fixed inset-0 z-[1200] bg-scrim/40 transition-opacity motion-reduce:transition-none ${
           open ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
         onClick={() => setOpen(false)}

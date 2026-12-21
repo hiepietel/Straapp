@@ -84,7 +84,7 @@ export default function SplitsTable({
                   {/* Decorative: the number beside it is the real value. */}
                   <div aria-hidden="true" className="h-2 min-w-10 flex-1 rounded-full bg-line">
                     <div
-                      className="h-full rounded-full bg-asphalt"
+                      className="h-full rounded-full bg-ink"
                       style={{ width: `${(s.average_speed / fastest) * 100}%` }}
                     />
                   </div>
