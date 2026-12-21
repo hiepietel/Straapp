@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<IActivityRepository, ActivityRepository>();
         services.AddScoped<IAthleteRepository, AthleteRepository>();
         services.AddScoped<IWeatherRepository, WeatherRepository>();
+        services.AddScoped<ISyncRunRepository, SyncRunRepository>();
         return services;
     }
 

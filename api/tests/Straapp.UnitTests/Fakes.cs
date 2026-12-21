@@ -6,6 +6,7 @@ using Straapp.Application.Strava.Models;
 using Straapp.Application.Weather;
 using Straapp.Domain.Activities;
 using Straapp.Domain.Athletes;
+using Straapp.Domain.Sync;
 using StravaZone = Straapp.Application.Strava.Models.ActivityZone;
 
 namespace Straapp.UnitTests;
@@ -136,6 +137,8 @@ internal sealed class FakeStravaClient : IStravaClient
     /// <summary>Thrown instead of returning the activity's detail.</summary>
     public Dictionary<long, Exception> DetailFailures { get; } = [];
     public List<long> DetailRequests { get; } = [];
+    /// <summary>Called for each activity detail, before anything else.</summary>
+    public Action<long>? OnDetailRequest { get; set; }
     public bool ZonesAllowed { get; set; } = true;
     public int ZoneRequests { get; private set; }
 
@@ -160,6 +163,8 @@ internal sealed class FakeStravaClient : IStravaClient
     public Task<DetailedActivity> GetActivityAsync(long activityId, bool includeAllEfforts = false, CancellationToken ct = default)
     {
         DetailRequests.Add(activityId);
+        OnDetailRequest?.Invoke(activityId);
+        ct.ThrowIfCancellationRequested();
         if (DetailFailures.TryGetValue(activityId, out var failure)) throw failure;
         var summary = Activities.Single(a => a.Id == activityId);
         return Task.FromResult(new DetailedActivity
@@ -205,4 +210,66 @@ internal sealed class FakeStravaAuthService : IStravaAuthService
     public long GetAthleteId() => throw new NotSupportedException();
 
     public void SignOut() => IsSignedIn = false;
+}
+
+/// <summary>Stores copies, like a database would, and honours cancellation.</summary>
+internal sealed class FakeSyncRunRepository : ISyncRunRepository
+{
+    public List<SyncRun> Runs { get; } = [];
+    /// <summary>The state of every run saved, in order.</summary>
+    public List<SyncRunState> Saves { get; } = [];
+    /// <summary>Thrown by everything that writes.</summary>
+    public Exception? WriteFailure { get; set; }
+
+    public Task SaveAsync(SyncRun run, CancellationToken ct = default)
+    {
+        BeforeWrite(ct);
+        if (run.Id == 0) run.Id = Runs.Select(r => r.Id).DefaultIfEmpty().Max() + 1;
+        Runs.RemoveAll(r => r.Id == run.Id);
+        Runs.Add(Copy(run));
+        Saves.Add(run.State);
+        return Task.CompletedTask;
+    }
+
+    public Task<int> FailRunningAsync(string message, CancellationToken ct = default)
+    {
+        BeforeWrite(ct);
+        var running = Runs.Where(r => r.State == SyncRunState.Running).ToList();
+        foreach (var run in running) (run.State, run.Message) = (SyncRunState.Failed, message);
+        return Task.FromResult(running.Count);
+    }
+
+    public Task DeleteOldestAsync(int keep, CancellationToken ct = default)
+    {
+        BeforeWrite(ct);
+        foreach (var run in NewestFirst().Skip(keep).ToList()) Runs.Remove(run);
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<SyncRun>> GetPageAsync(int skip, int take, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<SyncRun>>(NewestFirst().Skip(skip).Take(take).ToList());
+
+    private IEnumerable<SyncRun> NewestFirst() => Runs.OrderByDescending(r => r.StartedAt).ThenByDescending(r => r.Id);
+
+    private void BeforeWrite(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (WriteFailure is not null) throw WriteFailure;
+    }
+
+    private static SyncRun Copy(SyncRun r) => new()
+    {
+        Id = r.Id,
+        StartedAt = r.StartedAt,
+        FinishedAt = r.FinishedAt,
+        State = r.State,
+        Source = r.Source,
+        Year = r.Year,
+        Total = r.Total,
+        Skipped = r.Skipped,
+        Synced = r.Synced,
+        ErrorCount = r.ErrorCount,
+        Message = r.Message,
+        Errors = r.Errors,
+    };
 }

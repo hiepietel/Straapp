@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Straapp.Application.Abstractions;
 using Straapp.Application.Strava;
 using Straapp.Application.Strava.Models;
+using Straapp.Domain.Sync;
 using StravaZone = Straapp.Application.Strava.Models.ActivityZone;
 
 namespace Straapp.Application.Sync;
@@ -18,44 +19,57 @@ public sealed class ActivitySyncService(
     IActivityRepository activities,
     IAthleteRepository athletes,
     SyncStatus status,
+    SyncHistory history,
     TimeProvider time,
     ILogger<ActivitySyncService> logger)
 {
     /// <summary>Strava's largest page size.</summary>
     private const int PageSize = 200;
 
+    /// <summary>Never throws: how it ended is in <see cref="SyncStatus"/> and the history.</summary>
     /// <param name="year">Null syncs the whole history.</param>
     /// <param name="force">Fetch stored activities again too.</param>
-    public async Task SyncAsync(int? year, bool force, CancellationToken ct = default)
+    public async Task SyncAsync(int? year, bool force, SyncSource source, CancellationToken ct = default)
     {
         var scope = year?.ToString() ?? "the whole history";
-        status.Update(_ => new SyncProgress { State = SyncState.Running, Year = year, StartedAt = time.GetUtcNow() });
+        var startedAt = time.GetUtcNow();
+        status.Update(_ => new SyncProgress { State = SyncState.Running, Year = year, StartedAt = startedAt });
+        var run = await history.StartAsync(source, year, startedAt);
+
+        var (state, message) = await RunToEndAsync(year, force, scope, ct);
+
+        // History first: whoever sees the sync end can already read its final record.
+        var finished = status.Current with { State = state, Current = null, Message = message, FinishedAt = time.GetUtcNow() };
+        await history.FinishAsync(run, finished);
+        status.Update(_ => finished);
+    }
+
+    private async Task<(SyncState State, string Message)> RunToEndAsync(int? year, bool force, string scope, CancellationToken ct)
+    {
         try
         {
             await RunAsync(year, force, ct);
-            status.Update(p => p with
-            {
-                State = SyncState.Completed,
-                Current = null,
-                Message = p.Errors.Count == 0 ? "Done." : $"Done, but {p.Errors.Count} activities failed; run again to retry them.",
-                FinishedAt = time.GetUtcNow(),
-            });
+            var failed = status.Current.Errors.Count;
+            return (SyncState.Completed, failed == 0 ? "Done." : $"Done, but {failed} activities failed; run again to retry them.");
         }
         catch (Exception ex) when (ex is StravaApiException or OperationCanceledException)
         {
             var message = ex switch
             {
                 StravaRateLimitException limit => $"{limit.Message} Run the sync again after {limit.RetryAfter:u}; stored activities are skipped.",
+                // A request that timed out is also reported as cancelled.
+                OperationCanceledException when !ct.IsCancellationRequested =>
+                    "Strava did not answer in time. Run it again to continue.",
                 OperationCanceledException => "Stopped because the API shut down. Run it again to continue.",
                 _ => ex.Message,
             };
             logger.LogWarning(ex, "Sync of {Scope} stopped: {Message}", scope, message);
-            status.Update(p => p with { State = SyncState.Failed, Current = null, Message = message, FinishedAt = time.GetUtcNow() });
+            return (SyncState.Failed, message);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Sync of {Scope} failed", scope);
-            status.Update(p => p with { State = SyncState.Failed, Current = null, Message = ex.Message, FinishedAt = time.GetUtcNow() });
+            return (SyncState.Failed, ex.Message);
         }
     }
 

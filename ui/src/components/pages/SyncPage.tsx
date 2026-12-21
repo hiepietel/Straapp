@@ -1,15 +1,23 @@
 import DashboardTemplate from "../templates/DashboardTemplate";
 import SyncProgressPanel from "../organisms/SyncProgressPanel";
+import SyncHistoryPanel from "../organisms/SyncHistoryPanel";
 import Notice from "../molecules/Notice";
 import StatItem from "../molecules/StatItem";
 import Button from "../atoms/Button";
 import Spinner from "../atoms/Spinner";
 import { useSync } from "../../hooks/useSync";
+import { useSyncHistory } from "../../hooks/useSyncHistory";
 import { formatDateTime } from "../../utils/format";
 
 export default function SyncPage() {
   const { report, busy, starting, alreadyRunning, error, refresh, start } = useSync();
+  const { refresh: refreshHistory, ...history } = useSyncHistory(busy);
   const pausedUntil = report?.rateLimit.pausedUntil;
+
+  const refreshAll = () => {
+    refresh();
+    refreshHistory();
+  };
 
   return (
     <DashboardTemplate
@@ -20,7 +28,7 @@ export default function SyncPage() {
             <p className="mt-1 text-mute">Copies new activities from Strava into your database.</p>
           </div>
           <div className="flex gap-2">
-            <Button type="button" variant="ghost" onClick={refresh} disabled={starting}>
+            <Button type="button" variant="ghost" onClick={refreshAll} disabled={starting}>
               Refresh
             </Button>
             <Button type="button" onClick={start} disabled={!report || busy || starting}>
@@ -59,6 +67,10 @@ export default function SyncPage() {
           </section>
         </div>
       )}
+
+      <div className="mt-8">
+        <SyncHistoryPanel {...history} />
+      </div>
     </DashboardTemplate>
   );
 }
