@@ -8,7 +8,14 @@ const GEAR_PALETTE = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#0
 /** Past eight items there are no more distinct hues; the rest share a neutral grey. */
 export const OVERFLOW_COLOR = "#8a949a";
 
-export const gearColor = (rank: number): string => GEAR_PALETTE[rank] ?? OVERFLOW_COLOR;
+/** Raw hex colour for the gear, for places that can't resolve CSS variables (Leaflet canvas on map tiles). */
+export const gearMapColor = (rank: number): string => GEAR_PALETTE[rank] ?? OVERFLOW_COLOR;
+
+/** Gear colour for the page (CSS and SVG): the violet follows the theme so it stays visible on dark backgrounds. */
+export const gearColor = (rank: number): string => {
+  const color = gearMapColor(rank);
+  return color === "#4a3aa7" ? "var(--color-series-violet)" : color;
+};
 
 /**
  * Running shoes are usually retired somewhere between 500 and 800 km; the upper end, so the

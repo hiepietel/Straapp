@@ -7,6 +7,7 @@ using Straapp.Api.Controllers;
 using Straapp.Api.Sync;
 using Straapp.Api.Weather;
 using Straapp.Application;
+using Straapp.Application.Sync;
 using Straapp.Infrastructure;
 using Straapp.Persistence;
 
@@ -18,6 +19,7 @@ builder.Services.AddPersistence(builder.Configuration);
 
 builder.Services.AddTokenLogin(builder.Configuration);
 
+builder.Services.Configure<SyncOptions>(builder.Configuration.GetSection(SyncOptions.SectionName));
 builder.Services.AddSingleton<SyncQueue>();
 builder.Services.AddHostedService<SyncWorker>();
 builder.Services.AddHostedService<ScheduledSyncWorker>();
@@ -64,6 +66,12 @@ if (app.Environment.IsDevelopment())
 if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
 {
     await app.Services.MigrateDatabaseAsync();
+}
+
+// After the migrations, and before app.Run() starts the workers: whatever still says "running" was cut off.
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    await scope.ServiceProvider.GetRequiredService<SyncHistory>().CloseInterruptedAsync();
 }
 
 app.UseAuthentication();

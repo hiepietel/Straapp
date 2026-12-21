@@ -14,7 +14,7 @@ export interface PillMultiSelectProps<Id extends string = string> {
 
 const PILL = "rounded-full px-4 py-1.5 text-sm font-semibold transition-colors";
 const ON = "bg-ink text-chalk";
-const OFF = "bg-chalk text-ink hover:bg-white border border-line";
+const OFF = "bg-chalk text-ink hover:bg-raised border border-line";
 
 export default function PillMultiSelect<Id extends string>({ options, value, onChange, label }: PillMultiSelectProps<Id>) {
   const toggle = (id: Id) => {

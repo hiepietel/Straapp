@@ -30,6 +30,8 @@ public static class DependencyInjection
         services.AddScoped<WeatherSyncService>();
 
         services.AddSingleton<SyncStatus>();
+        services.AddSingleton<SyncSchedule>();
+        services.AddScoped<SyncHistory>();
         services.AddScoped<ActivitySyncService>();
         return services;
     }

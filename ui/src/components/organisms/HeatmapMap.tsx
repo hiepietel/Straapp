@@ -23,7 +23,7 @@ import type { AreaBounds, SurfaceWay } from "../../utils/roadSurface";
 import { SURFACE_DASH } from "../../utils/routeStyling";
 import { GROUPS } from "../../utils/sports";
 import type { SportGroupId } from "../../utils/sports";
-import { OVERFLOW_COLOR, gearColor } from "../../utils/gearStats";
+import { OVERFLOW_COLOR, gearMapColor } from "../../utils/gearStats";
 import { formatDistance, formatShortDate } from "../../utils/format";
 import { getErrorMessage } from "../../utils/errors";
 import type { LatLng } from "../../utils/polyline";
@@ -208,7 +208,7 @@ export default function HeatmapMap({ routes, gear, fitKey }: HeatmapMapProps) {
         else byGear.set(key, [r]);
       }
       const known = gear
-        .map((g, rank) => ({ label: g.name, color: gearColor(rank), lines: (byGear.get(g.id) ?? []).map((r) => r.points) }))
+        .map((g, rank) => ({ label: g.name, color: gearMapColor(rank), lines: (byGear.get(g.id) ?? []).map((r) => r.points) }))
         .filter((g) => g.lines.length > 0);
       const none = byGear.get("") ?? [];
       return none.length ? [...known, { label: "No gear", color: OVERFLOW_COLOR, lines: none.map((r) => r.points) }] : known;

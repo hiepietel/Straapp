@@ -114,7 +114,7 @@ export default function DateRangeFilter({ value, onChange }: DateRangeFilterProp
               aria-pressed={active}
               onClick={() => onChange({ ...value, preset: preset.id })}
               className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
-                active ? "bg-ink text-chalk" : "bg-chalk text-ink hover:bg-white border border-line"
+                active ? "bg-ink text-chalk" : "bg-chalk text-ink hover:bg-raised border border-line"
               }`}
             >
               {preset.label}

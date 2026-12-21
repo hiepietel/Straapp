@@ -38,6 +38,10 @@ export const formatDate = (iso: string): string =>
 export const formatTimeOfDay = (iso: string): string =>
   new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(iso));
 
+// A real moment (e.g. when a sync started), in the viewer's own time zone.
+export const formatDateTime = (iso: string): string =>
+  new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+
 // For a plain `yyyy-mm-dd` value, e.g. from a <input type="date">.
 export const formatShortDate = (isoDate: string): string =>
   new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(

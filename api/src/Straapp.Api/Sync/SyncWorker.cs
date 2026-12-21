@@ -1,11 +1,11 @@
 using System.Threading.Channels;
-using Straapp.Application.Strava;
 using Straapp.Application.Sync;
+using Straapp.Domain.Sync;
 
 namespace Straapp.Api.Sync;
 
 /// <param name="Year">Null syncs the whole history.</param>
-public sealed record SyncRequest(int? Year, bool Force);
+public sealed record SyncRequest(int? Year, bool Force, SyncSource Source);
 
 /// <summary>Hands sync requests to <see cref="SyncWorker"/>. Holds at most one, and none while a sync runs.</summary>
 public sealed class SyncQueue(SyncStatus status, TimeProvider time)
@@ -40,7 +40,7 @@ public sealed class SyncWorker(SyncQueue queue, IServiceScopeFactory scopes) : B
         {
             await using var scope = scopes.CreateAsyncScope();
             var sync = scope.ServiceProvider.GetRequiredService<ActivitySyncService>();
-            await sync.SyncAsync(request.Year, request.Force, stoppingToken);
+            await sync.SyncAsync(request.Year, request.Force, request.Source, stoppingToken);
         }
     }
 }
@@ -53,30 +53,21 @@ public sealed class SyncWorker(SyncQueue queue, IServiceScopeFactory scopes) : B
 /// </summary>
 public sealed class ScheduledSyncWorker(
     SyncQueue queue,
-    IStravaAuthService auth,
-    IConfiguration configuration,
+    SyncSchedule schedule,
     TimeProvider time,
     ILogger<ScheduledSyncWorker> logger) : BackgroundService
 {
-    private static readonly TimeSpan CheckEvery = TimeSpan.FromMinutes(1);
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (!configuration.GetValue("Sync:Enabled", true)) return;
-        var interval = TimeSpan.FromHours(configuration.GetValue("Sync:IntervalHours", 6.0));
+        if (!schedule.Enabled) return;
 
-        DateTimeOffset? lastRun = null;
-        using var timer = new PeriodicTimer(CheckEvery, time);
+        using var timer = new PeriodicTimer(SyncSchedule.CheckEvery, time);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            // The Strava session lives in memory: nothing to sync with until someone logs in.
-            if (!auth.IsSignedIn) continue;
-            if (lastRun is { } last && time.GetUtcNow() - last < interval) continue;
-
-            if (queue.TryStart(new SyncRequest(Year: null, Force: false)))
+            if (schedule.IsDue() && queue.TryStart(new SyncRequest(Year: null, Force: false, SyncSource.Scheduled)))
             {
-                lastRun = time.GetUtcNow();
-                logger.LogInformation("Scheduled sync of the whole history started; next one in {Interval}", interval);
+                schedule.MarkStarted();
+                logger.LogInformation("Scheduled sync of the whole history started; next one in {Interval}", schedule.Interval);
             }
         }
     }

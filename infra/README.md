@@ -26,7 +26,8 @@ GitHub only runs CI (version check, build and typecheck); it never touches the s
 | `k8s/overlays/production/` | Your domain; `deploy.sh` sets the image tag here |
 | `k8s/overlays/lan/` | Home network: plain http on the server's IP, no domain (`STRAAPP_OVERLAY=lan`) |
 | `k8s/overlays/minikube/` | Minikube instead of k3s: no ingress, web app on node port 30080 |
-| `server/minikube-expose.sh` | Minikube only: forwards the server's port 80 into minikube |
+| `server/minikube-setup.sh` | Minikube only: Straapp's own profile, started at boot, reachable on a port of the server (default 8450) |
+| `server/minikube-move.sh` | Minikube only: copies secrets and database from the shared profile `minikube` to Straapp's own |
 | `k8s/cluster/` | The Let's Encrypt issuer, applied once by `bootstrap.sh` |
 | `server/bootstrap.sh` | One-time server setup: k3s, cert-manager, the Let's Encrypt issuer |
 | `server/create-secrets.sh` | Creates the app's secrets in the cluster (never in git) |
@@ -106,29 +107,102 @@ Every later deploy needs `STRAAPP_OVERLAY=lan` too; without it, `deploy.sh` appl
 
 ### With minikube instead of k3s
 
-If the server already runs minikube, use it instead of `bootstrap.sh`. Everything runs as the user that
-runs minikube (no root, no sudo), and the scripts notice minikube by themselves.
+If the server already runs minikube, use it instead of `bootstrap.sh`. Straapp gets its **own minikube
+profile**, `straapp` (its own cluster and node), so it runs next to another app on the same server, such
+as CryptoTrader on the profile `minikube`. Both are reached on the same server address, on different ports:
+
+| App | Minikube profile | Address |
+| --- | --- | --- |
+| CryptoTrader | `minikube` (`minikube.service`, forward on 8443) | `https://192.168.1.100:8443` |
+| Straapp | `straapp` (`minikube@straapp.service`, `straapp-forward@8450.service`) | `http://192.168.1.100:8450` |
+
+Everything runs as the user that runs minikube (the setup asks for sudo where needed). `deploy.sh`,
+`import-db.sh` and `create-secrets.sh` notice minikube by themselves and always use the profile
+`STRAAPP_MINIKUBE_PROFILE` (default `straapp`) with its kubectl context of the same name, never the
+default profile or kubectl's current context, so they can't touch CryptoTrader's cluster.
+
+**First time** (Straapp not yet on this server; if it already runs on the profile `minikube`, see
+*Moving from the shared cluster* below instead), on the server:
 
 ```bash
 scp -r infra you@192.168.1.100:~/straapp-infra
 ssh you@192.168.1.100
 cd ~/straapp-infra/server && chmod +x *.sh
-minikube start                 # if it isn't running; it doesn't start by itself after a reboot
+./minikube-setup.sh            # creates and starts the profile, forwards port 8450 (asks for sudo)
 ./create-secrets.sh
-./minikube-expose.sh           # forwards the server's port 80 into minikube (asks for sudo once)
 exit
 ```
 
-Then from your machine, with the `minikube` overlay. It has no ingress; the web app listens on port 30080
-of the minikube node, and `minikube-expose.sh` forwards port 80 there:
+`minikube-setup.sh` is safe to run again. It:
+
+- starts the profile (`minikube -p straapp start --driver=docker --keep-context`) with
+  `STRAAPP_MINIKUBE_CPUS` (default 2) and `STRAAPP_MINIKUBE_MEMORY` (default `3g`); `--keep-context` leaves
+  kubectl's current context alone. Changing the size of an existing profile needs `minikube delete -p straapp`;
+- installs `minikube@.service` and enables `minikube@straapp`, which starts the profile at boot. It never
+  changes the profile `minikube` or `minikube.service`;
+- installs `straapp-forward@8450.service` (socat; `./minikube-setup.sh 8451` for another port), which forwards
+  the port to the web app on node port 30080. It looks up the node's address every time it starts, so it
+  survives `minikube delete`. Ports 443 and 8443 (CryptoTrader) and ports another program listens on are refused;
+- if ufw is active, opens the port only for `LAN_CIDR` (default `192.168.1.0/24`);
+- removes the older `straapp-forward.service` (port 80, with the node address fixed at install time);
+- prints the address and asks `/api/version` (no answer before the first deploy is normal).
+
+`./minikube-setup.sh --uninstall 8450` removes the forward, its firewall rule and, once no other port is
+forwarded, `minikube@straapp` (which stops the profile). The profile and its data stay; `minikube delete -p
+straapp` removes them for good. `--print-unit forward` or `--print-unit minikube` only prints a unit.
+
+Then from your machine, with the `minikube` overlay. It has no ingress; the web app listens on node port 30080:
 
 ```bash
 STRAAPP_OVERLAY=minikube ./infra/deploy.sh you@192.168.1.100
 PGPASSWORD=... ./infra/import-db.sh you@192.168.1.100
 ```
 
-Open `http://192.168.1.100`. As with k3s, set Strava's callback domain to `192.168.1.100`. On the server,
-`kubectl` is `minikube kubectl --`, e.g. `minikube kubectl -- -n straapp get pods`.
+Open `http://192.168.1.100:8450` (with another port, `STRAAPP_PORT=8451` makes `deploy.sh` print the right
+address). Set Strava's **Authorization Callback Domain** to the server's IP without the port, `192.168.1.100`.
+On the server, `kubectl` is `minikube -p straapp kubectl -- --context straapp`, e.g.
+`minikube -p straapp kubectl -- --context straapp -n straapp get pods`; the forward's log is
+`journalctl -u straapp-forward@8450`.
+
+**After a reboot** nothing needs doing by hand: docker starts, then `minikube@straapp` starts the profile
+(after `minikube.service` for CryptoTrader, if there is one; it tries again every 30 seconds if a start
+fails), the pods come back with their data, and `straapp-forward@8450` (`After=` and
+`Requires=minikube@straapp.service`, and started again with it) looks up the node's address and forwards
+again. Give it a few minutes. If something is missing: `systemctl status minikube@straapp
+straapp-forward@8450`.
+
+**Moving from the shared cluster.** If Straapp already runs in the namespace `straapp` on the profile
+`minikube` (CryptoTrader's cluster, set up with the old `minikube-expose.sh`), `minikube-move.sh` copies it
+to the new profile. It asks before each change (`--yes` skips the questions), can run again, and never
+changes or deletes anything on the old profile. The order matters: Postgres takes its password only when it
+first creates its data, so the secrets have to be on the new profile **before** the first deploy there.
+
+1. On the server, `./minikube-setup.sh`: the new profile and its services. It also removes the old
+   `straapp-forward.service`, so the old copy is no longer reachable on port 80 (its data stays).
+2. On the server, `./minikube-move.sh secrets`: copies `straapp-postgres` and `straapp-api` (same database
+   password, Strava keys and signing key) without printing them. Don't run `create-secrets.sh` on the new
+   profile. If you already did and deployed, the script tells you to delete the new (still empty)
+   namespace and start this step again.
+3. From your machine, `STRAAPP_OVERLAY=minikube ./infra/deploy.sh you@192.168.1.100`.
+4. On the server, `./minikube-move.sh database`: checks that the new database runs and asks (Enter or
+   `--yes` means yes) whether to stop the old API meanwhile, since both would sync with Strava with the same
+   tokens. That is the only change it makes on the old profile, and it prints how to undo it
+   (`scale deployment/straapp-api --replicas=1` with `--context minikube`). It then stops the new API, streams
+   `pg_dump` from the old cluster into `pg_restore` on the new one, starts the API again and compares the row
+   counts of the main tables. If the copy fails, or a count fails or differs, it says so and exits with an
+   error: the move is not verified, so don't delete anything; fix the cause and run it again.
+5. Open `http://192.168.1.100:8450` and log in with Strava. Strava's callback domain stays `192.168.1.100`.
+6. Only when that works, remove the old copy by hand (the script prints these, it doesn't run them).
+   Deleting the namespace deletes the old database for good, so keep a dump of it first:
+
+   ```bash
+   minikube -p minikube kubectl -- --context minikube -n straapp exec statefulset/straapp-postgres -- \
+     sh -c 'pg_dump --format=custom -U "$POSTGRES_USER" -d straapp' > ~/straapp-old-$(date +%F).dump
+   minikube -p minikube kubectl -- --context minikube delete namespace straapp
+   ```
+
+   and, if it still exists, `sudo systemctl disable --now straapp-forward.service`. CryptoTrader keeps
+   running on its profile throughout.
 
 ## Moving your local database to the server
 
