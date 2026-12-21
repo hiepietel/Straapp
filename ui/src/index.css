@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
-/* Design tokens: pavement, asphalt and road paint */
+/* Design tokens: pavement, asphalt and road paint.
+   These are the light values; the dark theme below overrides the same variables, so every
+   utility built on a token (bg-chalk, text-mute, stroke-line ...) follows the system setting. */
 @theme {
   --font-sans: "Archivo", ui-sans-serif, system-ui, sans-serif;
 
@@ -13,6 +15,14 @@
   --color-paint: #f4c430;
   --color-focus: #2e6dA4;
   --color-alert: #a3321f;
+  /* Hover surface lifted above chalk. */
+  --color-raised: #ffffff;
+  /* Hover for solid ink buttons. */
+  --color-ink-strong: #000000;
+  /* Backdrop behind the navigation drawer; stays dark in both themes. */
+  --color-scrim: #1b2125;
+  /* Thin outline that keeps colour swatches apart from the background. */
+  --color-edge: rgb(0 0 0 / 0.2);
 }
 
 /* Condensed, tabular numerals for stats */
@@ -22,6 +32,29 @@
 }
 
 @layer base {
+  :root {
+    color-scheme: light dark;
+  }
+
+  /* Dark theme, from the system setting. Text/background pairs keep at least 4.5:1 contrast.
+     Asphalt is only a surface (route previews); bars and marks that sat on it use ink. */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-pavement: #121619;
+      --color-chalk: #1c2226;
+      --color-asphalt: #0b0e10;
+      --color-ink: #e6e9ea;
+      --color-mute: #9ba6ac;
+      --color-line: #333b40;
+      --color-focus: #6aa6dc;
+      --color-alert: #ff8a73;
+      --color-raised: #262d32;
+      --color-ink-strong: #ffffff;
+      --color-scrim: #000000;
+      --color-edge: rgb(255 255 255 / 0.3);
+    }
+  }
+
   body {
     @apply bg-pavement text-ink font-sans antialiased;
   }

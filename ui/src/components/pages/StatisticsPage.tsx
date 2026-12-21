@@ -267,7 +267,7 @@ export default function StatisticsPage() {
                         aria-pressed={on}
                         onClick={() => toggleCompareYear(y)}
                         className={`num inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-semibold transition-colors ${
-                          on ? "border-ink bg-ink text-chalk" : "border-line bg-chalk text-ink hover:bg-white"
+                          on ? "border-ink bg-ink text-chalk" : "border-line bg-chalk text-ink hover:bg-raised"
                         }`}
                       >
                         {color && <span className="size-2.5 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />}
