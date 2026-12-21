@@ -7,6 +7,9 @@
 #   STRAAPP_OVERLAY=lan ./infra/deploy.sh root@192.168.1.100        # k3s on a home network: plain http
 #   STRAAPP_OVERLAY=minikube ./infra/deploy.sh you@192.168.1.100    # minikube (see infra/README.md)
 #
+# On minikube everything goes to Straapp's own profile, STRAAPP_MINIKUBE_PROFILE (default straapp), and
+# its kubectl context of the same name, never the default profile or the current context.
+#
 # Needs Docker running locally, and SSH access to the server: for k3s as root (or a user with
 # passwordless sudo for k3s), for minikube as the user that runs minikube.
 # On Windows, run it from Git Bash.
@@ -16,6 +19,8 @@ SERVER="${1:-${STRAAPP_SERVER:-}}"
 [[ -n "$SERVER" ]] || { echo "usage: deploy.sh <user@server>   (or set STRAAPP_SERVER)" >&2; exit 1; }
 SSH_OPTS=(${SSH_OPTS:-})
 OVERLAY="${STRAAPP_OVERLAY:-production}"
+PROFILE="${STRAAPP_MINIKUBE_PROFILE:-straapp}"
+[[ "$PROFILE" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || { echo "Not a valid minikube profile name: $PROFILE" >&2; exit 1; }
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO"
 [[ -d "infra/k8s/overlays/$OVERLAY" ]] || { echo "No overlay infra/k8s/overlays/$OVERLAY." >&2; exit 1; }
@@ -53,7 +58,11 @@ for image in "straapp-api:$TAG" "straapp-ui:$TAG"; do
     file=$(mktemp --suffix=.tar); trap "rm -f $file" EXIT
     gunzip > "$file"
     if command -v k3s >/dev/null; then $([ "$(id -u)" -eq 0 ] || echo sudo) k3s ctr images import "$file"
-    else minikube image load "$file"; fi
+    else
+      minikube -p '"$PROFILE"' status >/dev/null \
+        || { echo "minikube profile '"$PROFILE"' is not running; run infra/server/minikube-setup.sh on the server." >&2; exit 1; }
+      minikube -p '"$PROFILE"' image load "$file"
+    fi
   '
 done
 
@@ -61,7 +70,7 @@ echo "==> Applying the manifests ($OVERLAY)"
 tar -C infra -cf - k8s | ssh "${SSH_OPTS[@]}" "$SERVER" "
   set -e
   if command -v k3s >/dev/null; then k() { \$([ \"\$(id -u)\" -eq 0 ] || echo sudo) k3s kubectl \"\$@\"; }
-  else k() { minikube kubectl -- \"\$@\"; }; fi
+  else k() { minikube -p $PROFILE kubectl -- --context $PROFILE \"\$@\"; }; fi
   dir=\$(mktemp -d); trap 'rm -rf \"\$dir\"' EXIT
   tar -C \"\$dir\" -xf -
   sed -i 's/newTag: .*/newTag: $TAG/' \"\$dir/k8s/overlays/$OVERLAY/kustomization.yaml\"
@@ -76,6 +85,9 @@ tar -C infra -cf - k8s | ssh "${SSH_OPTS[@]}" "$SERVER" "
 if [[ "$OVERLAY" == production ]]; then
   URL="https://$(awk '/path: \/spec\/rules\/0\/host/ { getline; sub(/^ *value: */, ""); print; exit }' \
     "infra/k8s/overlays/$OVERLAY/kustomization.yaml")"
+elif [[ "$OVERLAY" == minikube ]]; then
+  # The port that infra/server/minikube-setup.sh forwards (default 8450).
+  URL="http://${SERVER#*@}:${STRAAPP_PORT:-8450}"
 else
   URL="http://${SERVER#*@}"
 fi
