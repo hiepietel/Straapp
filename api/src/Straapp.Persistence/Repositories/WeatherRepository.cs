@@ -32,9 +32,16 @@ internal sealed class WeatherRepository(StraappDbContext db) : IWeatherRepositor
             .Where(a => a.Id == activityId && a.AthleteId == athleteId)
             .Select(a => new Activity
             {
-                Id = a.Id, StartDate = a.StartDate, ElapsedTime = a.ElapsedTime, UtcOffset = a.UtcOffset,
-                StartLatitude = a.StartLatitude, StartLongitude = a.StartLongitude,
-                Trainer = a.Trainer, Manual = a.Manual, SportType = a.SportType, Type = a.Type,
+                Id = a.Id,
+                StartDate = a.StartDate,
+                ElapsedTime = a.ElapsedTime,
+                UtcOffset = a.UtcOffset,
+                StartLatitude = a.StartLatitude,
+                StartLongitude = a.StartLongitude,
+                Trainer = a.Trainer,
+                Manual = a.Manual,
+                SportType = a.SportType,
+                Type = a.Type,
             })
             .FirstOrDefaultAsync(ct);
         return activity is null
