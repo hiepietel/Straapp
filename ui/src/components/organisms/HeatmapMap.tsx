@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import MapTouchHint from "../atoms/MapTouchHint";
 import Notice from "../molecules/Notice";
 import HeatmapControls from "../molecules/HeatmapControls";
 import HeatmapLegend from "../molecules/HeatmapLegend";
 import type { AreaSurfaceStatus } from "../molecules/HeatmapLegend";
+import { useFullscreen } from "../../hooks/useFullscreen";
 import { MAP_HEIGHTS, useHeatmapPreferences } from "../../hooks/useHeatmapPreferences";
 import type { HeatColorMode } from "../../hooks/useHeatmapPreferences";
 import { useLoaded } from "../../hooks/useLoaded";
+import { useMapTouch } from "../../hooks/useMapTouch";
 import { activityHref } from "../../hooks/useRoute";
 import {
   fetchActivitiesNear,
@@ -60,10 +63,10 @@ const HEAT_COLORS = Object.fromEntries(
   Array.from({ length: HEAT_STEPS }, (_, step) => [String(step), rampColor(HEAT_RAMP, step / (HEAT_STEPS - 1))])
 );
 const GROUPINGS: Record<HeatColorMode, HeatmapGrouping> = { heat: "heat", solid: "none", sport: "sport", gear: "gear" };
+/** On a phone, in place of the chosen height: all that the bars and the filters leave, and most of the screen even so. */
+const PHONE_HEIGHT = "max-sm:h-[max(60svh,calc(100svh-19rem))]";
 /** The grid is drawn once its tiles are at least this many screen pixels wide. */
 const GRID_MIN_TILE_PX = 12;
-
-const canFullscreen = typeof document !== "undefined" && document.fullscreenEnabled;
 
 // Leaflet takes mutable tuples; ours are read-only but otherwise the same.
 const toLeaflet = (lines: readonly (readonly LatLng[])[]) => lines as unknown as L.LatLngTuple[][];
@@ -133,7 +136,7 @@ export default function HeatmapMap({ source }: HeatmapMapProps) {
   const squareLayersRef = useRef<LayerSwitch<SquaresTile> | null>(null);
   const surfaceRendererRef = useRef<L.Canvas | null>(null);
   const [prefs, setPrefs] = useHeatmapPreferences();
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggle: toggleFullscreen, className: fullscreenClass } = useFullscreen(frameRef);
 
   // Latest source for the fit button and click handler, without making them rebuild on every filter.
   const sourceRef = useRef(source);
@@ -533,7 +536,9 @@ export default function HeatmapMap({ source }: HeatmapMapProps) {
       request?.abort();
       const current = new AbortController();
       request = current;
-      const popup = (content: HTMLElement) => L.popup({ maxWidth: 320 }).setLatLng(e.latlng).setContent(content).openOn(map);
+      // Narrower than the map, which on a phone is little wider than this.
+      const maxWidth = Math.min(320, map.getSize().x - 90);
+      const popup = (content: HTMLElement) => L.popup({ maxWidth }).setLatLng(e.latlng).setContent(content).openOn(map);
       fetchActivitiesNear(shown, e.latlng.lat, e.latlng.lng, CLICK_TOLERANCE_PX * metresPerPixel(map), current.signal).then(
         (here) => {
           if (!current.signal.aborted && here.count > 0) popup(popupContent(here));
@@ -550,28 +555,16 @@ export default function HeatmapMap({ source }: HeatmapMapProps) {
     };
   }, []);
 
-  // Track fullscreen from the browser's own event, so Esc (which never reaches React) is covered.
+  // Any change of size (fullscreen, the size buttons, the legend or options around it on a phone):
+  // let Leaflet re-measure, keeping the same centre.
   useEffect(() => {
-    const onChange = () => setIsFullscreen(document.fullscreenElement === frameRef.current);
-    document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
+    if (!containerRef.current) return;
+    const observer = new ResizeObserver(() => mapRef.current?.invalidateSize());
+    observer.observe(containerRef.current);
+    return () => observer.disconnect();
   }, []);
 
-  // Any change of size: let Leaflet re-measure, keeping the same centre.
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => mapRef.current?.invalidateSize());
-    return () => cancelAnimationFrame(raf);
-  }, [isFullscreen, prefs.height]);
-
-  const toggleFullscreen = useCallback(() => {
-    if (document.fullscreenElement) {
-      void document.exitFullscreen();
-    } else {
-      frameRef.current?.requestFullscreen().catch(() => {
-        // Refused (e.g. blocked by a permissions policy): the map just stays inline.
-      });
-    }
-  }, []);
+  const showTouchHint = useMapTouch(mapRef, isFullscreen);
 
   // Anything that didn't load leaves a gap in the map: say so, and offer to load just that again.
   const loadError = routesError ?? squaresError ?? squadrats.error ?? spots.error ?? ground.error;
@@ -586,14 +579,14 @@ export default function HeatmapMap({ source }: HeatmapMapProps) {
   return (
     <div
       ref={frameRef}
-      className={`flex flex-col overflow-hidden bg-chalk ${isFullscreen ? "size-full" : "rounded-lg border border-line"}`}
+      className={`flex flex-col overflow-hidden bg-chalk ${isFullscreen ? fullscreenClass : "relative rounded-lg border border-line"}`}
     >
       <HeatmapControls
         prefs={prefs}
         onChange={setPrefs}
         onFit={fit}
         isFullscreen={isFullscreen}
-        onToggleFullscreen={canFullscreen ? toggleFullscreen : undefined}
+        onToggleFullscreen={toggleFullscreen}
       />
       {loadError && (
         <Notice tone="error" actionLabel="Try again" onAction={retry}>
@@ -601,30 +594,31 @@ export default function HeatmapMap({ source }: HeatmapMapProps) {
         </Notice>
       )}
       {/* Sizing lives on this wrapper: Leaflet adds its own classes to the map container. */}
-      <div className={`relative ${isFullscreen ? "min-h-0 flex-1" : `${heightClass} min-h-80`}`}>
+      <div className={`relative ${isFullscreen ? "min-h-0 flex-1" : `min-h-80 ${heightClass} ${PHONE_HEIGHT}`}`}>
         <div ref={containerRef} className="size-full" aria-label="Map of every route" />
-        <HeatmapLegend
-          heat={source && prefs.colorMode === "heat" ? { ramp: HEAT_RAMP, max: source.report.busiestCount } : null}
-          groups={groups?.map(({ label, color }) => ({ label, color })) ?? null}
-          surfaceStatus={surfaceStatus}
-          surfaceError={surfaceError}
-          showSpots={prefs.showSpots && !!spots.data?.length}
-          spotColor={SPOT_COLOR}
-          squadrats={
-            squadrats.data && {
-              label:
-                squadrats.data.zoom === 14
-                  ? "Squadrats"
-                  : squadrats.data.zoom === 17
-                    ? "Squadratinhos"
-                    : `Zoom ${squadrats.data.zoom} tiles`,
-              color: SQUADRAT_COLOR,
-              count: squadrats.data.count,
-              largest: squadrats.data.largest?.size ?? 0,
-            }
-          }
-        />
+        {showTouchHint && <MapTouchHint />}
       </div>
+      <HeatmapLegend
+        heat={source && prefs.colorMode === "heat" ? { ramp: HEAT_RAMP, max: source.report.busiestCount } : null}
+        groups={groups?.map(({ label, color }) => ({ label, color })) ?? null}
+        surfaceStatus={surfaceStatus}
+        surfaceError={surfaceError}
+        showSpots={prefs.showSpots && !!spots.data?.length}
+        spotColor={SPOT_COLOR}
+        squadrats={
+          squadrats.data && {
+            label:
+              squadrats.data.zoom === 14
+                ? "Squadrats"
+                : squadrats.data.zoom === 17
+                  ? "Squadratinhos"
+                  : `Zoom ${squadrats.data.zoom} tiles`,
+            color: SQUADRAT_COLOR,
+            count: squadrats.data.count,
+            largest: squadrats.data.largest?.size ?? 0,
+          }
+        }
+      />
     </div>
   );
 }

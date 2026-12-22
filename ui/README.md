@@ -52,6 +52,15 @@ src/
   utils/         format, sports, polyline, errors
 ```
 
+## Phones
+
+Below 40rem (`max-sm:` / `sm:hidden`) the layout is its own, not just a narrower one: the most used pages
+are in a bar at the bottom (`BottomNav`), filters fold into one button that says what is chosen
+(`FilterPanel`), and wide tables become cards (`RowCards`). Anything to press gets the `tap` class, which
+makes it at least 44 × 44 px on touch screens and changes nothing with a mouse. Nothing may be readable
+only by hovering: charts use `useChartPointer`, which keeps a tapped value on screen. On a map inside a
+page one finger scrolls the page and two move the map (`useMapTouch`).
+
 Everything is `.ts`/`.tsx` under `strict` mode. Component prop types are exported next to each
 component (`ButtonProps`, `ActivityCardProps`, …), and the Strava wire format lives in one place,
 `src/types/strava.ts`.

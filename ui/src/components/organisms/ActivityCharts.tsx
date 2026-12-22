@@ -138,7 +138,7 @@ function ChartCard({
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggle(s.key)}
-                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-semibold transition-colors ${
+                className={`tap inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-semibold transition-colors ${
                   on ? "border-ink/30 bg-pavement text-ink" : "border-line text-mute hover:bg-pavement"
                 }`}
               >
@@ -165,7 +165,7 @@ function ChartCard({
                 aria-label={SIZE_LABELS[size]}
                 aria-pressed={panel.size === size}
                 onClick={() => onChange({ size })}
-                className={`px-2.5 py-1 text-sm font-semibold uppercase ${
+                className={`tap px-2.5 py-1 text-sm font-semibold uppercase ${
                   panel.size === size ? "bg-ink text-chalk" : "text-mute hover:bg-pavement"
                 }`}
               >
@@ -179,7 +179,7 @@ function ChartCard({
               onClick={onRemove}
               aria-label={`Remove chart ${index + 1}`}
               title="Remove chart"
-              className="rounded-md border border-line p-1.5 text-mute hover:bg-pavement hover:text-ink"
+              className="tap flex items-center justify-center rounded-md border border-line p-1.5 text-mute hover:bg-pavement hover:text-ink"
             >
               <X className="size-4" aria-hidden="true" />
             </button>

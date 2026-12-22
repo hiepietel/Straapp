@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 
 const BASE =
-  "inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+  "tap inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
 const VARIANTS = {
   solid: "bg-ink text-chalk hover:bg-ink-strong",

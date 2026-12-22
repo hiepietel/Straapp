@@ -12,9 +12,16 @@ export interface PillMultiSelectProps<Id extends string = string> {
   label: string;
 }
 
-const PILL = "rounded-full px-4 py-1.5 text-sm font-semibold transition-colors";
+const PILL = "tap rounded-full px-4 py-1.5 text-sm font-semibold transition-colors";
 const ON = "bg-ink text-chalk";
 const OFF = "bg-chalk text-ink hover:bg-raised border border-line";
+
+/** The choice in a few words; `all` stands for an empty one. */
+export function pickedLabel(options: readonly PillOption[], value: ReadonlySet<string>, all: string): string {
+  const picked = options.filter((o) => value.has(o.id));
+  if (picked.length === 0) return all;
+  return picked.length === 1 ? picked[0]!.label : `${picked[0]!.label} + ${picked.length - 1}`;
+}
 
 export default function PillMultiSelect<Id extends string>({ options, value, onChange, label }: PillMultiSelectProps<Id>) {
   const toggle = (id: Id) => {

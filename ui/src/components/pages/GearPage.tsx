@@ -5,7 +5,10 @@ import StackedBarChart from "../organisms/StackedBarChart";
 import CumulativeLineChart from "../organisms/CumulativeLineChart";
 import CollapsibleSection from "../molecules/CollapsibleSection";
 import FilterTabs from "../molecules/FilterTabs";
+import FilterPanel from "../molecules/FilterPanel";
 import Notice from "../molecules/Notice";
+import PageHeader from "../molecules/PageHeader";
+import RowCards from "../molecules/RowCards";
 import StatItem from "../molecules/StatItem";
 import Spinner from "../atoms/Spinner";
 import { useGearReport } from "../../hooks/useGearReport";
@@ -43,6 +46,8 @@ const METRIC_OPTIONS: FilterOption<Metric>[] = (Object.keys(METRIC_LABELS) as Me
   id,
   label: METRIC_LABELS[id],
 }));
+
+const labelOf = <Id extends string>(options: readonly FilterOption<Id>[], id: Id) => options.find((o) => o.id === id)!.label;
 
 const DAY_MS = 24 * 3600 * 1000;
 const km = (m: number) => `${Math.round(m / 1000).toLocaleString()} km`;
@@ -126,9 +131,7 @@ export default function GearPage() {
     return (
       <DashboardTemplate
         header={
-          <header className="pt-8">
-            <h1 className="text-3xl font-extrabold tracking-tight">Gear</h1>
-          </header>
+          <PageHeader title="Gear" />
         }
         notice={<Notice>Gear statistics come from the Straapp API, which demo mode doesn't use.</Notice>}
       />
@@ -138,10 +141,7 @@ export default function GearPage() {
   return (
     <DashboardTemplate
       header={
-        <header className="pt-8">
-          <h1 className="text-3xl font-extrabold tracking-tight">Gear</h1>
-          <p className="mt-1 text-mute">Your bikes and shoes, and how you've used them.</p>
-        </header>
+        <PageHeader title="Gear" description="Your bikes and shoes, and how you've used them." />
       }
       notice={
         error && (
@@ -152,21 +152,23 @@ export default function GearPage() {
       }
       filters={
         ready && (
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <FilterTabs options={KIND_OPTIONS} value={kind} onChange={setKind} label="Kind of gear" />
-              <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
-                <input
-                  type="checkbox"
-                  checked={showRetired}
-                  onChange={(e) => setShowRetired(e.target.checked)}
-                  className="size-4 accent-ink"
-                />
-                Show retired
-              </label>
+          <FilterPanel summary={`${METRIC_LABELS[metric]} · ${labelOf(KIND_OPTIONS, kind)}${showRetired ? "" : ", in use"}`}>
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <FilterTabs options={KIND_OPTIONS} value={kind} onChange={setKind} label="Kind of gear" />
+                <label className="tap flex cursor-pointer items-center gap-2 text-sm font-semibold">
+                  <input
+                    type="checkbox"
+                    checked={showRetired}
+                    onChange={(e) => setShowRetired(e.target.checked)}
+                    className="size-4 accent-ink max-sm:size-5"
+                  />
+                  Show retired
+                </label>
+              </div>
+              <FilterTabs options={METRIC_OPTIONS} value={metric} onChange={setMetric} label="Measure" />
             </div>
-            <FilterTabs options={METRIC_OPTIONS} value={metric} onChange={setMetric} label="Measure" />
-          </div>
+          </FilterPanel>
         )
       }
     >
@@ -183,7 +185,7 @@ export default function GearPage() {
       )}
 
       {ready && listed.length > 0 && (
-        <div className="space-y-10">
+        <div className="space-y-10 max-sm:space-y-8">
           <section aria-label="All listed gear together" className="rounded-lg border border-line bg-chalk p-4">
             <p className="text-sm text-mute">
               Together, {used.length} {used.length === 1 ? "item" : "items"} in your synced history
@@ -197,13 +199,13 @@ export default function GearPage() {
             </dl>
           </section>
 
-          <section aria-label="Gear" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <section aria-label="Gear" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {listed.map((g) => (
               <GearCard key={g.id} gear={g} today={today} />
             ))}
           </section>
           {report.withoutGear.count > 0 && (
-            <p className="-mt-6 text-sm text-mute">
+            <p className="-mt-6 text-sm text-mute max-sm:-mt-4">
               {report.withoutGear.count.toLocaleString()} {report.withoutGear.count === 1 ? "activity has" : "activities have"} no
               gear set ({formatDistance(report.withoutGear.distance)}) and {report.withoutGear.count === 1 ? "isn't" : "aren't"} counted
               here.
@@ -212,35 +214,42 @@ export default function GearPage() {
 
           {used.length > 0 && (
             <>
-              <div className="flex flex-col gap-3 border-t border-line pt-6">
-                <FilterTabs options={RANGE_OPTIONS} value={range} onChange={setRange} label="Time range" />
-                {/* The legend doubles as show/hide switches for every chart below. */}
-                <div role="group" aria-label="Gear shown in charts" className="flex flex-wrap gap-2">
-                  {used.map((g) => {
-                    const on = !hidden.has(g.id);
-                    const color = gearColor(g.color);
-                    return (
-                      <button
-                        key={g.id}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => toggle(g.id)}
-                        className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-semibold ${
-                          on ? "border-ink/30 bg-chalk" : "border-line text-mute hover:bg-chalk"
-                        }`}
-                      >
-                        <span
-                          className="flex size-4 items-center justify-center rounded-sm border-2"
-                          style={{ borderColor: color, backgroundColor: on ? color : "transparent" }}
-                          aria-hidden="true"
-                        >
-                          {on && <Check className="size-3 text-white" strokeWidth={3} />}
-                        </span>
-                        {g.name}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="border-t border-line pt-6">
+                <FilterPanel
+                  caption="Charts"
+                  summary={`${labelOf(RANGE_OPTIONS, range)} · ${charted.length === used.length ? "all gear" : `${charted.length} of ${used.length} items`}`}
+                >
+                  <div className="flex flex-col gap-3">
+                    <FilterTabs options={RANGE_OPTIONS} value={range} onChange={setRange} label="Time range" />
+                    {/* The legend doubles as show/hide switches for every chart below. */}
+                    <div role="group" aria-label="Gear shown in charts" className="flex flex-wrap gap-2">
+                      {used.map((g) => {
+                        const on = !hidden.has(g.id);
+                        const color = gearColor(g.color);
+                        return (
+                          <button
+                            key={g.id}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => toggle(g.id)}
+                            className={`tap inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-semibold ${
+                              on ? "border-ink/30 bg-chalk" : "border-line text-mute hover:bg-chalk"
+                            }`}
+                          >
+                            <span
+                              className="flex size-4 items-center justify-center rounded-sm border-2"
+                              style={{ borderColor: color, backgroundColor: on ? color : "transparent" }}
+                              aria-hidden="true"
+                            >
+                              {on && <Check className="size-3 text-white" strokeWidth={3} />}
+                            </span>
+                            {g.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </FilterPanel>
               </div>
 
               <CollapsibleSection title={`${METRIC_LABELS[metric]} per month`}>
@@ -304,7 +313,26 @@ export default function GearPage() {
               )}
 
               <CollapsibleSection title="Usage in this period">
-                <div className="overflow-x-auto rounded-lg border border-line bg-chalk">
+              <RowCards
+                label="Usage per item in the chosen time range"
+                rows={charted.map((g) => {
+                  const t = windowTotals.get(g.id);
+                  const share = windowSum > 0 ? value(t) / windowSum : 0;
+                  return {
+                    id: g.id,
+                    title: g.name,
+                    value: formatDistance(t?.distance ?? 0),
+                    share: { fraction: share, color: gearColor(g.color) },
+                    details: [
+                      { label: `Share of ${METRIC_LABELS[metric].toLowerCase()}`, value: `${Math.round(share * 100)}%` },
+                      { label: "Time", value: formatDuration(t?.movingTime ?? 0) },
+                      { label: "Elevation", value: formatElevation(t?.elevation ?? 0) },
+                      { label: "Activities", value: t?.count ?? 0 },
+                    ],
+                  };
+                })}
+              />
+                <div className="overflow-x-auto rounded-lg border border-line bg-chalk max-sm:hidden">
                   <table className="w-full text-left text-sm whitespace-nowrap">
                     <caption className="sr-only">Usage per item in the chosen time range</caption>
                     <thead className="border-b border-line text-mute">
@@ -361,7 +389,7 @@ function ActivityLink({ label, activity, detail }: { label: string; activity: Ac
   return (
     <div className="col-span-2">
       <dt className="text-sm text-mute">{label}</dt>
-      <dd className="truncate font-semibold">
+      <dd className="font-semibold break-words sm:truncate">
         <a href={activityHref(activity.id)} className="hover:underline">
           {activity.name}
         </a>{" "}
@@ -387,16 +415,16 @@ function GearCard({ gear, today }: { gear: GearItem; today: string }) {
     <article className={`rounded-lg border border-line bg-chalk p-4 ${gear.retired ? "opacity-80" : ""}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="flex items-center gap-1.5 text-sm text-mute">
+          <p className="flex items-center gap-1.5 text-sm text-mute max-sm:flex-wrap">
             <KindIcon kind={gear.kind} className="size-4" />
             {gear.kind === "bike" ? "Bike" : "Shoes"}
-            {makeAndModel && <span className="truncate">· {makeAndModel}</span>}
+            {makeAndModel && <span className="sm:truncate">· {makeAndModel}</span>}
           </p>
           <h2 className="mt-0.5 flex items-center gap-2 text-lg leading-tight font-bold">
             <span className="size-3 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
-            <span className="truncate">{gear.name}</span>
+            <span className="min-w-0 break-words sm:truncate">{gear.name}</span>
           </h2>
-          {gear.nickname && gear.nickname !== gear.name && <p className="truncate text-sm text-mute">“{gear.nickname}”</p>}
+          {gear.nickname && gear.nickname !== gear.name && <p className="text-sm text-mute sm:truncate">“{gear.nickname}”</p>}
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-1">
           {gear.primary && <span className="rounded-full bg-ink px-2 py-0.5 text-xs font-semibold text-chalk">Primary</span>}

@@ -2,6 +2,7 @@ import DashboardTemplate from "../templates/DashboardTemplate";
 import SyncProgressPanel from "../organisms/SyncProgressPanel";
 import SyncHistoryPanel from "../organisms/SyncHistoryPanel";
 import Notice from "../molecules/Notice";
+import PageHeader from "../molecules/PageHeader";
 import StatItem from "../molecules/StatItem";
 import Button from "../atoms/Button";
 import Spinner from "../atoms/Spinner";
@@ -22,20 +23,20 @@ export default function SyncPage() {
   return (
     <DashboardTemplate
       header={
-        <header className="flex flex-wrap items-end justify-between gap-4 pt-8">
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight">Sync</h1>
-            <p className="mt-1 text-mute">Copies new activities from Strava into your database.</p>
-          </div>
-          <div className="flex gap-2">
-            <Button type="button" variant="ghost" onClick={refreshAll} disabled={starting}>
-              Refresh
-            </Button>
-            <Button type="button" onClick={start} disabled={!report || busy || starting}>
-              Sync now
-            </Button>
-          </div>
-        </header>
+        <PageHeader
+          title="Sync"
+          description="Copies new activities from Strava into your database."
+          actions={
+            <>
+              <Button type="button" variant="ghost" onClick={refreshAll} disabled={starting}>
+                Refresh
+              </Button>
+              <Button type="button" onClick={start} disabled={!report || busy || starting}>
+                Sync now
+              </Button>
+            </>
+          }
+        />
       }
       notice={
         <div className="space-y-3 empty:hidden">

@@ -113,7 +113,7 @@ export default function DateRangeFilter({ value, onChange }: DateRangeFilterProp
               type="button"
               aria-pressed={active}
               onClick={() => onChange({ ...value, preset: preset.id })}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+              className={`tap rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
                 active ? "bg-ink text-chalk" : "bg-chalk text-ink hover:bg-raised border border-line"
               }`}
             >
@@ -128,7 +128,7 @@ export default function DateRangeFilter({ value, onChange }: DateRangeFilterProp
           <select
             value={value.year}
             onChange={(e) => onChange({ ...value, year: Number(e.target.value) })}
-            className="num rounded-md border border-line bg-chalk px-2 py-1 font-semibold text-ink"
+            className="tap num rounded-md border border-line bg-chalk px-2 py-1 font-semibold text-ink"
           >
             {years.map((y) => (
               <option key={y} value={y}>
@@ -147,7 +147,7 @@ export default function DateRangeFilter({ value, onChange }: DateRangeFilterProp
               value={value.from}
               max={value.to || undefined}
               onChange={setFrom}
-              className="rounded-md border border-line bg-chalk px-2 py-1 text-ink"
+              className="tap rounded-md border border-line bg-chalk px-2 py-1 text-ink"
             />
           </label>
           <label className="flex items-center gap-1.5">
@@ -157,7 +157,7 @@ export default function DateRangeFilter({ value, onChange }: DateRangeFilterProp
               value={value.to}
               min={value.from || undefined}
               onChange={setTo}
-              className="rounded-md border border-line bg-chalk px-2 py-1 text-ink"
+              className="tap rounded-md border border-line bg-chalk px-2 py-1 text-ink"
             />
           </label>
         </div>

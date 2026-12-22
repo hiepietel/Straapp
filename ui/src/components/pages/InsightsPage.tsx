@@ -6,9 +6,12 @@ import WeekHourGrid from "../organisms/WeekHourGrid";
 import CollapsibleSection from "../molecules/CollapsibleSection";
 import FilterTabs from "../molecules/FilterTabs";
 import type { FilterOption } from "../molecules/FilterTabs";
+import FilterPanel from "../molecules/FilterPanel";
 import Notice from "../molecules/Notice";
-import PeriodFilter, { defaultPeriod, localDay, periodDays } from "../molecules/PeriodFilter";
-import PillMultiSelect from "../molecules/PillMultiSelect";
+import PageHeader from "../molecules/PageHeader";
+import RowCards from "../molecules/RowCards";
+import PeriodFilter, { defaultPeriod, localDay, periodDays, periodLabel } from "../molecules/PeriodFilter";
+import PillMultiSelect, { pickedLabel } from "../molecules/PillMultiSelect";
 import SportTypeFilter from "../molecules/SportTypeFilter";
 import StatItem from "../molecules/StatItem";
 import Spinner from "../atoms/Spinner";
@@ -30,7 +33,7 @@ import {
   weekHourGrid,
 } from "../../utils/insights";
 import type { MeasureId } from "../../utils/insights";
-import { sportTypeLabel } from "../../utils/sports";
+import { chosenSportsLabel, sportTypeLabel } from "../../utils/sports";
 import { formatTemp, formatWind } from "../../utils/weather";
 import type { InsightActivity } from "../../types/insights";
 
@@ -46,9 +49,9 @@ const MEASURE_OPTIONS: FilterOption<MeasureId>[] = (Object.keys(MEASURES) as Mea
 /** "20", "20.5", "0.5": no trailing zeros. */
 const num = (n: number) => String(Math.round(n * 100) / 100);
 
-const TH = "px-3 py-2 font-semibold";
-const TD = "px-3 py-2";
-const INPUT = "num w-20 rounded-md border border-line bg-chalk px-2 py-1 text-ink";
+const TH = "px-3 py-2 font-semibold max-sm:px-2";
+const TD = "px-3 py-2 max-sm:px-2";
+const INPUT = "tap num w-20 rounded-md border border-line bg-chalk px-2 py-1 text-ink";
 
 function ActivityLink({ activity, children }: { activity: InsightActivity; children?: ReactNode }) {
   return (
@@ -60,7 +63,7 @@ function ActivityLink({ activity, children }: { activity: InsightActivity; child
 
 function Tile({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="rounded-lg border border-line bg-chalk p-4">
+    <div className="rounded-lg border border-line bg-chalk p-4 max-sm:p-3">
       <p className="text-sm text-mute">{label}</p>
       <p className="num mt-1 text-2xl leading-tight font-bold">{value}</p>
       {hint && <p className="mt-1 text-sm text-mute">{hint}</p>}
@@ -99,6 +102,12 @@ export default function InsightsPage() {
       ),
     [inPeriod, sportTypes, gearIds]
   );
+
+  const filterSummary = [
+    periodLabel(period),
+    chosenSportsLabel(presentTypes, sportTypes),
+    pickedLabel(gearOptions, gearIds, "All gear"),
+  ].join(" · ");
 
   // The period's real first and last day, for streaks and rest days.
   const span = useMemo(() => {
@@ -196,10 +205,7 @@ export default function InsightsPage() {
   return (
     <DashboardTemplate
       header={
-        <header className="pt-8">
-          <h1 className="text-3xl font-extrabold tracking-tight">General statistics</h1>
-          <p className="mt-1 text-mute">Everything about your activities at once. Every filter applies to the whole page.</p>
-        </header>
+        <PageHeader title="General statistics" description="Everything about your activities at once. Every filter applies to the whole page." />
       }
       notice={
         error && (
@@ -210,13 +216,15 @@ export default function InsightsPage() {
       }
       filters={
         ready && (
-          <div className="flex flex-col gap-3">
-            <PeriodFilter value={period} onChange={setPeriod} />
-            {presentTypes.length > 1 && <SportTypeFilter types={presentTypes} value={sportTypes} onChange={setSportTypes} />}
-            {gearOptions.length > 0 && (
-              <PillMultiSelect options={gearOptions} value={gearIds} onChange={setGearIds} label="Filter by gear" />
-            )}
-          </div>
+          <FilterPanel summary={filterSummary}>
+            <div className="flex flex-col gap-3">
+              <PeriodFilter value={period} onChange={setPeriod} />
+              {presentTypes.length > 1 && <SportTypeFilter types={presentTypes} value={sportTypes} onChange={setSportTypes} />}
+              {gearOptions.length > 0 && (
+                <PillMultiSelect options={gearOptions} value={gearIds} onChange={setGearIds} label="Filter by gear" />
+              )}
+            </div>
+          </FilterPanel>
         )
       }
     >
@@ -229,7 +237,7 @@ export default function InsightsPage() {
       {ready && activities.length === 0 && <Notice>No activities match these filters.</Notice>}
 
       {ready && activities.length > 0 && (
-        <div className="space-y-10">
+        <div className="space-y-10 max-sm:space-y-8">
           <section aria-label="Totals" className="border-y border-line py-5">
             <dl className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4">
               <StatItem size="lg" label="Activities" value={sum.count.toLocaleString()} />
@@ -255,7 +263,7 @@ export default function InsightsPage() {
                       setStepChoice(Number(e.target.value));
                       setSelectedBin(null);
                     }}
-                    className="num rounded-md border border-line bg-chalk px-2 py-1 font-semibold text-ink"
+                    className="tap num rounded-md border border-line bg-chalk px-2 py-1 font-semibold text-ink"
                   >
                     {measure.steps.map((s) => (
                       <option key={s} value={s}>
@@ -301,7 +309,7 @@ export default function InsightsPage() {
                       setStepChoice(null);
                       setSelectedBin(null);
                     }}
-                    className="font-semibold text-ink hover:underline"
+                    className="tap font-semibold text-ink hover:underline"
                   >
                     Reset
                   </button>
@@ -341,11 +349,11 @@ export default function InsightsPage() {
 
               {chosenBin && (
                 <div className="rounded-lg border border-line bg-chalk">
-                  <div className="flex items-center justify-between border-b border-line px-4 py-2">
+                  <div className="flex items-center justify-between border-b border-line px-4 py-2 max-sm:py-0">
                     <p className="text-sm font-semibold">
                       {binTitle(chosenBin.from, chosenBin.to)} · {chosenBin.activities.length}×
                     </p>
-                    <button type="button" onClick={() => setSelectedBin(null)} className="text-sm font-semibold text-mute hover:text-ink">
+                    <button type="button" onClick={() => setSelectedBin(null)} className="tap text-sm font-semibold text-mute hover:text-ink">
                       Close
                     </button>
                   </div>
@@ -372,7 +380,7 @@ export default function InsightsPage() {
               )}
 
               <details className="rounded-lg border border-line bg-chalk">
-                <summary className="cursor-pointer px-4 py-2 text-sm font-semibold">As a table</summary>
+                <summary className="tap cursor-pointer px-4 py-2 text-sm max-sm:py-3 font-semibold">As a table</summary>
                 <div className="max-h-80 overflow-auto border-t border-line">
                   <table className="w-full text-left text-sm whitespace-nowrap">
                     <thead className="sticky top-0 border-b border-line bg-chalk text-mute">
@@ -408,7 +416,7 @@ export default function InsightsPage() {
 
           {passed.length > 0 && (
             <CollapsibleSection title="Distance milestones">
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="grid grid-cols-2 gap-4 max-sm:gap-3 sm:grid-cols-3 lg:grid-cols-5">
                 {passed.map((m) => (
                   <Tile
                     key={m.km}
@@ -446,7 +454,7 @@ export default function InsightsPage() {
           </CollapsibleSection>
 
           <CollapsibleSection title="Records">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 max-sm:gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {best.map((r) => (
                 <Tile
                   key={r.title}
@@ -463,7 +471,7 @@ export default function InsightsPage() {
           </CollapsibleSection>
 
           <CollapsibleSection title="Habits and streaks">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 max-sm:gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {habits.longest && (
                 <Tile
                   label="Longest streak"
@@ -524,7 +532,7 @@ export default function InsightsPage() {
                   From the {withWeather.length} of {activities.length} activities with weather (outdoor ones, at least two days old):
                   the average while each one lasted.
                 </p>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-4 max-sm:gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <Tile
                     label="Wet"
                     value={`${wet.length}×`}
@@ -586,43 +594,64 @@ interface TotalsTableProps {
 
 function TotalsTable({ rows, total, heading }: TotalsTableProps) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-line bg-chalk">
-      <table className="w-full text-left text-sm whitespace-nowrap">
-        <thead className="border-b border-line text-mute">
-          <tr>
-            <th scope="col" className={TH}>{heading}</th>
-            <th scope="col" className={TH + " text-right"}>Activities</th>
-            <th scope="col" className={TH + " text-right"}>Distance</th>
-            <th scope="col" className={TH + " w-40"}>Share of distance</th>
-            <th scope="col" className={TH + " text-right"}>Time</th>
-            <th scope="col" className={TH + " text-right"}>Elevation</th>
-            <th scope="col" className={TH + " text-right"}>Average</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => {
-            const share = total > 0 ? r.totals.distance / total : 0;
-            return (
-              <tr key={r.key} className="border-b border-line last:border-b-0">
-                <th scope="row" className={TD + " font-semibold"}>{r.label}</th>
-                <td className={TD + " num text-right"}>{r.totals.count}</td>
-                <td className={TD + " num text-right"}>{formatDistance(r.totals.distance)}</td>
-                <td className={TD}>
-                  <div className="flex items-center gap-2">
-                    <div className="h-2 flex-1 rounded-full bg-pavement">
-                      <div className="h-2 rounded-full" style={{ width: `${share * 100}%`, backgroundColor: DISTRIBUTION_COLOR }} />
+    <>
+      <RowCards
+        label={heading}
+        rows={rows.map((r) => {
+          const share = total > 0 ? r.totals.distance / total : 0;
+          return {
+            id: r.key,
+            title: r.label,
+            value: formatDistance(r.totals.distance),
+            share: { fraction: share, color: DISTRIBUTION_COLOR },
+            details: [
+              { label: "Share", value: `${Math.round(share * 100)}%` },
+              { label: "Activities", value: r.totals.count },
+              { label: "Time", value: formatDuration(r.totals.movingTime) },
+              { label: "Elevation", value: formatElevation(r.totals.elevation) },
+              { label: "Average", value: formatDistance(r.totals.distance / r.totals.count) },
+            ],
+          };
+        })}
+      />
+      <div className="overflow-x-auto rounded-lg border border-line bg-chalk max-sm:hidden">
+        <table className="w-full text-left text-sm whitespace-nowrap">
+          <thead className="border-b border-line text-mute">
+            <tr>
+              <th scope="col" className={TH}>{heading}</th>
+              <th scope="col" className={TH + " text-right"}>Activities</th>
+              <th scope="col" className={TH + " text-right"}>Distance</th>
+              <th scope="col" className={TH + " w-40"}>Share of distance</th>
+              <th scope="col" className={TH + " text-right"}>Time</th>
+              <th scope="col" className={TH + " text-right"}>Elevation</th>
+              <th scope="col" className={TH + " text-right"}>Average</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const share = total > 0 ? r.totals.distance / total : 0;
+              return (
+                <tr key={r.key} className="border-b border-line last:border-b-0">
+                  <th scope="row" className={TD + " font-semibold"}>{r.label}</th>
+                  <td className={TD + " num text-right"}>{r.totals.count}</td>
+                  <td className={TD + " num text-right"}>{formatDistance(r.totals.distance)}</td>
+                  <td className={TD}>
+                    <div className="flex items-center gap-2">
+                      <div className="h-2 flex-1 rounded-full bg-pavement">
+                        <div className="h-2 rounded-full" style={{ width: `${share * 100}%`, backgroundColor: DISTRIBUTION_COLOR }} />
+                      </div>
+                      <span className="num w-9 text-right text-mute">{Math.round(share * 100)}%</span>
                     </div>
-                    <span className="num w-9 text-right text-mute">{Math.round(share * 100)}%</span>
-                  </div>
-                </td>
-                <td className={TD + " num text-right"}>{formatDuration(r.totals.movingTime)}</td>
-                <td className={TD + " num text-right"}>{formatElevation(r.totals.elevation)}</td>
-                <td className={TD + " num text-right text-mute"}>{formatDistance(r.totals.distance / r.totals.count)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+                  </td>
+                  <td className={TD + " num text-right"}>{formatDuration(r.totals.movingTime)}</td>
+                  <td className={TD + " num text-right"}>{formatElevation(r.totals.elevation)}</td>
+                  <td className={TD + " num text-right text-mute"}>{formatDistance(r.totals.distance / r.totals.count)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

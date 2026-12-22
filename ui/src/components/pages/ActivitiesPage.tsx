@@ -4,13 +4,15 @@ import SummaryStrip from "../organisms/SummaryStrip";
 import ActivityGrid from "../organisms/ActivityGrid";
 import SportTypeFilter from "../molecules/SportTypeFilter";
 import ColumnsFilter from "../molecules/ColumnsFilter";
+import FilterPanel from "../molecules/FilterPanel";
 import Notice from "../molecules/Notice";
+import PageHeader from "../molecules/PageHeader";
 import Spinner from "../atoms/Spinner";
 import Button from "../atoms/Button";
 import { useActivities } from "../../hooks/useActivities";
 import { useColumnCount } from "../../hooks/useColumnCount";
 import { isDemo } from "../../services/auth";
-import { matchesSportTypes, sportTypeOf } from "../../utils/sports";
+import { chosenSportsLabel, matchesSportTypes, sportTypeOf } from "../../utils/sports";
 import type { ReactNode } from "react";
 
 export default function ActivitiesPage() {
@@ -49,9 +51,7 @@ export default function ActivitiesPage() {
   return (
     <DashboardTemplate
       header={
-        <header className="pt-8">
-          <h1 className="text-3xl font-extrabold tracking-tight">Activities</h1>
-        </header>
+        <PageHeader title="Activities" />
       }
       notice={notice}
       summary={
@@ -68,15 +68,20 @@ export default function ActivitiesPage() {
       filters={
         !firstLoad &&
         !failedFirstLoad && (
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <SportTypeFilter types={presentTypes} value={sportTypes} onChange={setSportTypes} />
-            <div className="flex items-center gap-3">
-              <ColumnsFilter value={columns} onChange={setColumns} />
-              <Button variant="ghost" onClick={refresh} disabled={firstLoad}>
-                Refresh
-              </Button>
+          <FilterPanel caption="Activities listed below" summary={chosenSportsLabel(presentTypes, sportTypes)}>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <SportTypeFilter types={presentTypes} value={sportTypes} onChange={setSportTypes} />
+              <div className="flex items-center gap-3 max-sm:w-full">
+                {/* A phone always shows one per row. */}
+                <div className="max-sm:hidden">
+                  <ColumnsFilter value={columns} onChange={setColumns} />
+                </div>
+                <Button variant="ghost" onClick={refresh} disabled={firstLoad} className="max-sm:w-full">
+                  Refresh
+                </Button>
+              </div>
             </div>
-          </div>
+          </FilterPanel>
         )
       }
       footer={

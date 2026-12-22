@@ -16,13 +16,14 @@ const SURFACE_KEYS = [
 ] as const;
 
 // Floats over the map's bottom-left corner (Leaflet keeps its attribution bottom-right).
+// On a phone, where it would hide much of the map, it goes under it.
 export default function MapLegend({ gradient, surfaceStatus, surfaceError }: MapLegendProps) {
   if (!gradient && surfaceStatus === "off") return null;
 
   return (
-    <div className="pointer-events-none absolute bottom-2 left-2 z-[1000] flex max-w-[calc(100%-1rem)] flex-col gap-2 rounded-md border border-line bg-chalk/95 px-3 py-2 text-xs shadow-sm">
+    <div className="pointer-events-none absolute bottom-2 left-2 z-[1000] flex max-w-[calc(100%-1rem)] flex-col gap-2 rounded-md border border-line bg-chalk/95 px-3 py-2 text-xs shadow-sm max-sm:static max-sm:max-w-none max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:shadow-none">
       {gradient && (
-        <div className="w-48">
+        <div className="w-48 max-sm:w-full">
           <p className="mb-1 font-semibold">{gradient.title}</p>
           <div className="h-2 rounded-full" style={{ background: rampCss(gradient.ramp) }} />
           <div className="num mt-1 flex justify-between text-mute">

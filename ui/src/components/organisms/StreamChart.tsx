@@ -1,7 +1,9 @@
 import { useMemo, useRef } from "react";
-import type { KeyboardEvent, PointerEvent } from "react";
+import type { KeyboardEvent } from "react";
 import { niceTicks } from "../../utils/chartTicks";
+import { useChartPointer } from "../../hooks/useChartPointer";
 import { useElementWidth } from "../../hooks/useElementWidth";
+import ChartTooltip from "../molecules/ChartTooltip";
 import type { ChartSeries } from "../../utils/chartSeries";
 import { lowerBound } from "../../utils/routeFraction";
 import type { FractionRange } from "../../utils/routeFraction";
@@ -115,17 +117,16 @@ export default function StreamChart({
     );
   }, [scaled, single, plotH]);
 
+  const clearHover = () => onHoverFractionChange(null);
+  const pointer = useChartPointer(
+    wrapRef,
+    (x) => {
+      if (plotW > 0) onHoverFractionChange(clamp((x - padLeft) / plotW, 0, 1));
+    },
+    clearHover
+  );
+
   if (n < 2) return null;
-
-  const updateFromClientX = (clientX: number) => {
-    const el = wrapRef.current;
-    if (!el || plotW <= 0) return;
-    const rect = el.getBoundingClientRect();
-    onHoverFractionChange(clamp((clientX - rect.left - padLeft) / plotW, 0, 1));
-  };
-
-  const onPointerMove = (e: PointerEvent<SVGRectElement>) => updateFromClientX(e.clientX);
-  const onPointerLeave = () => onHoverFractionChange(null);
 
   const onKeyDown = (e: KeyboardEvent<SVGRectElement>) => {
     const current = hoverIndex ?? 0;
@@ -146,14 +147,12 @@ export default function StreamChart({
   };
 
   const hoverX = hoverIndex !== null ? xs[hoverIndex]! : null;
-  // Keep the tooltip on whichever side of the crosshair has more room.
-  const tooltipOnLeft = hoverX !== null && hoverX > width / 2;
   const label = series.map((s) => s.title).join(", ");
 
   return (
     <div ref={wrapRef} className="relative w-full" style={{ height }}>
       {width > 0 && (
-        <svg width={width} height={height} className="block touch-none select-none">
+        <svg width={width} height={height} className="block touch-pan-y touch-pinch-zoom select-none">
           {/* Horizontal grid (with labels when there's a single unit to label). */}
           {single
             ? yTicks.map((t) => {
@@ -286,11 +285,9 @@ export default function StreamChart({
                     .join(", ")}`
                 : undefined
             }
-            onPointerMove={onPointerMove}
-            onPointerDown={onPointerMove}
-            onPointerLeave={onPointerLeave}
+            {...pointer}
             onFocus={() => onHoverFractionChange(hoverFraction ?? 0)}
-            onBlur={onPointerLeave}
+            onBlur={clearHover}
             onKeyDown={onKeyDown}
             className="cursor-crosshair focus:outline-none"
           />
@@ -298,14 +295,7 @@ export default function StreamChart({
       )}
 
       {hoverX !== null && hoverIndex !== null && (
-        <div
-          className="pointer-events-none absolute z-10 min-w-36 rounded-md border border-line bg-chalk px-3 py-2 shadow-md"
-          style={{
-            top: PAD_TOP,
-            left: hoverX,
-            transform: tooltipOnLeft ? "translateX(calc(-100% - 12px))" : "translateX(12px)",
-          }}
-        >
+        <ChartTooltip x={hoverX} width={width} gap={12} top={PAD_TOP} className="min-w-36">
           <p className="num mb-1 text-xs font-semibold text-mute">{formatDistance(distance[hoverIndex]!)}</p>
           <ul className="space-y-0.5">
             {series.map((s) => (
@@ -316,7 +306,7 @@ export default function StreamChart({
               </li>
             ))}
           </ul>
-        </div>
+        </ChartTooltip>
       )}
     </div>
   );

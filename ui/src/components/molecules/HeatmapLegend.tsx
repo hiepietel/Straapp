@@ -23,6 +23,7 @@ const SURFACE_KEYS = [
 ] as const;
 
 // Floats over the map's bottom-left corner (Leaflet keeps its attribution bottom-right).
+// On a phone, where it would hide much of the map, it goes under it.
 export default function HeatmapLegend({
   heat,
   groups,
@@ -35,9 +36,9 @@ export default function HeatmapLegend({
   if (!heat && !groups?.length && surfaceStatus === "off" && !showSpots && !squadrats) return null;
 
   return (
-    <div className="pointer-events-none absolute bottom-2 left-2 z-[1000] flex max-w-[calc(100%-1rem)] flex-col gap-2 rounded-md border border-line bg-chalk/95 px-3 py-2 text-xs shadow-sm">
+    <div className="pointer-events-none absolute bottom-2 left-2 z-[1000] flex max-w-[calc(100%-1rem)] flex-col gap-2 rounded-md border border-line bg-chalk/95 px-3 py-2 text-xs shadow-sm max-sm:static max-sm:max-w-none max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 max-sm:shadow-none">
       {heat && (
-        <div className="w-48">
+        <div className="w-48 max-sm:w-full">
           <p className="mb-1 font-semibold">Activities through here</p>
           <div className="h-2 rounded-full" style={{ background: rampCss(heat.ramp) }} />
           <div className="num mt-1 flex justify-between text-mute">
@@ -48,7 +49,7 @@ export default function HeatmapLegend({
       )}
 
       {groups && groups.length > 0 && (
-        <ul className="flex max-w-72 flex-wrap gap-x-3 gap-y-1">
+        <ul className="flex max-w-72 flex-wrap max-sm:max-w-none gap-x-3 gap-y-1">
           {groups.map((g) => (
             <li key={g.label} className="flex items-center gap-1.5">
               <span className="h-1 w-4 rounded-full" style={{ backgroundColor: g.color }} aria-hidden="true" />

@@ -1,5 +1,6 @@
 import FilterTabs from "./FilterTabs";
 import type { FilterOption } from "./FilterTabs";
+import { formatShortDate } from "../../utils/format";
 
 export type PeriodId = "30d" | "3m" | "12m" | "thisYear" | "year" | "all" | "custom";
 
@@ -54,12 +55,22 @@ export function periodDays(period: Period): { from?: string; to?: string } {
   }
 }
 
+/** The period in a few words, as in its button. */
+export function periodLabel({ id, year, from, to }: Period): string {
+  if (id === "year") return String(year);
+  if (id !== "custom") return OPTIONS.find((o) => o.id === id)!.label;
+  if (from && to) return `${formatShortDate(from)} – ${formatShortDate(to)}`;
+  if (from) return `Since ${formatShortDate(from)}`;
+  if (to) return `Until ${formatShortDate(to)}`;
+  return "All time";
+}
+
 export interface PeriodFilterProps {
   value: Period;
   onChange: (value: Period) => void;
 }
 
-const INPUT = "rounded-md border border-line bg-chalk px-2 py-1 text-ink";
+const INPUT = "tap rounded-md border border-line bg-chalk px-2 py-1 text-ink";
 
 // Rolling windows, a calendar year of your choice, all time, or any range of days.
 export default function PeriodFilter({ value, onChange }: PeriodFilterProps) {

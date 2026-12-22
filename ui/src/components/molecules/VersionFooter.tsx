@@ -15,7 +15,7 @@ export default function VersionFooter({ ui, api }: VersionFooterProps) {
   const mismatch = api !== null && !isSameVersion(ui, api);
 
   return (
-    <footer className="mx-auto mt-6 flex max-w-6xl flex-col items-center gap-2 px-4 pb-6 text-xs text-mute sm:px-6">
+    <footer className="mx-auto mt-6 flex max-w-6xl flex-col items-center gap-2 px-4 pb-[calc(1.5rem+var(--bottom-nav))] text-xs text-mute sm:px-6">
       <p className="flex flex-wrap items-center justify-center gap-x-2">
         <VersionLabel label="UI" version={ui} />
         {api && (

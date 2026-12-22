@@ -26,7 +26,7 @@ import type { RouteMeasure } from "../../utils/routeStyling";
 const backLink = (
   <a
     href={LIST_HREF}
-    className="inline-flex items-center gap-1 text-sm font-semibold text-mute hover:text-ink hover:underline"
+    className="tap inline-flex items-center gap-1 text-sm font-semibold text-mute hover:text-ink hover:underline"
   >
     <ArrowLeft className="size-4" aria-hidden="true" />
     All activities
@@ -65,7 +65,7 @@ export default function ActivityDetailPage({ id }: ActivityDetailPageProps) {
   if (!activity) {
     return (
       <DashboardTemplate
-        header={<div className="pt-10">{backLink}</div>}
+        header={<div className="pt-10 max-sm:pt-2">{backLink}</div>}
         notice={
           error && (
             <Notice tone="error" actionLabel="Try again" onAction={retry}>
@@ -99,15 +99,15 @@ export default function ActivityDetailPage({ id }: ActivityDetailPageProps) {
   return (
     <DashboardTemplate
       header={
-        <header className="pt-10 pb-2">
+        <header className="pt-10 pb-2 max-sm:pt-2 max-sm:pb-0">
           {backLink}
-          <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
+          <div className="mt-6 flex flex-wrap items-end justify-between gap-4 max-sm:mt-2">
             <div>
               <div className="flex items-center gap-3">
                 <SportBadge group={group} label={sportLabel(activity)} />
                 {activity.private && <PrivacyBadge />}
               </div>
-              <h1 className="num mt-1 text-4xl leading-none font-extrabold tracking-tight sm:text-5xl">
+              <h1 className="num mt-1 break-words text-4xl leading-none max-sm:text-3xl font-extrabold tracking-tight sm:text-5xl">
                 {activity.name}
               </h1>
               <p className="mt-3 text-mute">{formatDate(activity.start_date_local)}</p>
@@ -129,7 +129,7 @@ export default function ActivityDetailPage({ id }: ActivityDetailPageProps) {
         </header>
       }
       summary={
-        <section aria-label="Activity statistics" className="border-y border-line py-5">
+        <section aria-label="Activity statistics" className="border-y border-line py-5 max-sm:py-4">
           <dl className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
             {overview?.stats.map((s) => (
               <StatItem key={s.label} size="lg" label={s.label} value={s.value} />
@@ -138,7 +138,7 @@ export default function ActivityDetailPage({ id }: ActivityDetailPageProps) {
         </section>
       }
     >
-      <div className="space-y-10">
+      <div className="space-y-10 max-sm:space-y-8">
         {statGroups.length > 0 && (
           <CollapsibleSection title="Statistics">
             <div className="grid gap-x-10 gap-y-8 md:grid-cols-2">
@@ -163,7 +163,7 @@ export default function ActivityDetailPage({ id }: ActivityDetailPageProps) {
               hoverFraction={hoverFraction}
               highlightRange={activeRange}
               measures={measures}
-              className="aspect-[8/5] max-h-[32rem] w-full sm:aspect-[2/1]"
+              className="w-full max-sm:h-[60svh] sm:aspect-[2/1] sm:max-h-[32rem]"
             />
           </CollapsibleSection>
         )}
