@@ -12,7 +12,7 @@ export interface SplitsTableProps {
   onActiveIndexChange?: (index: number | null) => void;
 }
 
-const CELL = "px-3 py-2 sm:px-4";
+const CELL = "px-3 py-2 max-sm:px-2 max-sm:py-3 sm:px-4";
 
 // GPS makes "full" splits land a few metres either side of 1000.
 const FULL_SPLIT_TOLERANCE_M = 5;
@@ -47,7 +47,10 @@ export default function SplitsTable({
             </th>
             {showHeartRate && (
               <th scope="col" className={CELL + " font-semibold"}>
-                Heart rate
+                <span className="max-sm:hidden">Heart rate</span>
+                <span className="sm:hidden" aria-label="Heart rate" role="img">
+                  HR
+                </span>
               </th>
             )}
           </tr>
@@ -70,15 +73,15 @@ export default function SplitsTable({
               <th scope="row" className={CELL + " num font-semibold"}>
                 {s.split}
                 {isShort(s) && (
-                  <span className="ml-1 text-xs font-normal text-mute">
+                  <span className="ml-1 text-xs font-normal text-mute max-sm:ml-0 max-sm:block">
                     {" "}
                     {(s.distance / 1000).toFixed(2)} km
                   </span>
                 )}
               </th>
               <td className={CELL}>
-                <div className="flex items-center gap-3">
-                  <span className="num w-[5.5rem] shrink-0 font-semibold">
+                <div className="flex items-center gap-3 max-sm:gap-2">
+                  <span className="num w-[5.5rem] shrink-0 max-sm:w-20 font-semibold">
                     {formatSportSpeed(group, s.average_speed)}
                   </span>
                   {/* Decorative: the number beside it is the real value. */}

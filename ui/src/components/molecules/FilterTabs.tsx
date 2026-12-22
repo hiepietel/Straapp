@@ -27,7 +27,7 @@ export default function FilterTabs<Id extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(option.id)}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+            className={`tap rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
               active ? "bg-ink text-chalk" : "bg-chalk text-ink hover:bg-raised border border-line"
             }`}
           >

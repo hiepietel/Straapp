@@ -18,7 +18,7 @@ const SEX_LABEL: Record<string, string> = { M: "Male", F: "Female" };
 const backLink = (
   <a
     href={LIST_HREF}
-    className="inline-flex items-center gap-1 text-sm font-semibold text-mute hover:text-ink hover:underline"
+    className="tap inline-flex items-center gap-1 text-sm font-semibold text-mute hover:text-ink hover:underline"
   >
     <ArrowLeft className="size-4" aria-hidden="true" />
     All activities
@@ -57,7 +57,7 @@ export default function ProfilePage() {
 
   if (athlete.status === "loading") {
     return (
-      <DashboardTemplate header={<div className="pt-10">{backLink}</div>}>
+      <DashboardTemplate header={<div className="pt-10 max-sm:pt-2">{backLink}</div>}>
         <div className="flex justify-center py-24">
           <Spinner label="Loading your profile" />
         </div>
@@ -68,7 +68,7 @@ export default function ProfilePage() {
   if (athlete.status === "error" || !athlete.data) {
     return (
       <DashboardTemplate
-        header={<div className="pt-10">{backLink}</div>}
+        header={<div className="pt-10 max-sm:pt-2">{backLink}</div>}
         notice={
           <Notice tone="error" actionLabel="Try again" onAction={retry}>
             {athlete.error}
@@ -86,12 +86,12 @@ export default function ProfilePage() {
   return (
     <DashboardTemplate
       header={
-        <header className="pt-10 pb-2">
+        <header className="pt-10 pb-2 max-sm:pt-2 max-sm:pb-0">
           {backLink}
-          <div className="mt-6 flex flex-wrap items-center gap-5">
-            <Avatar src={a.profile ?? a.profile_medium} name={name} className="size-20 text-2xl" />
+          <div className="mt-6 flex flex-wrap items-center gap-5 max-sm:mt-2 max-sm:gap-4">
+            <Avatar src={a.profile ?? a.profile_medium} name={name} className="size-20 text-2xl max-sm:size-14 max-sm:text-lg" />
             <div>
-              <h1 className="num text-4xl leading-none font-extrabold tracking-tight sm:text-5xl">
+              <h1 className="num text-4xl leading-none max-sm:text-3xl font-extrabold tracking-tight sm:text-5xl">
                 {name}
               </h1>
               {location && <p className="mt-2 text-mute">{location}</p>}
@@ -100,8 +100,8 @@ export default function ProfilePage() {
         </header>
       }
       summary={
-        <section aria-label="Athlete facts" className="border-y border-line py-5">
-          <dl className="flex flex-wrap gap-x-12 gap-y-4">
+        <section aria-label="Athlete facts" className="border-y border-line py-5 max-sm:py-4">
+          <dl className="flex flex-wrap gap-x-12 gap-y-4 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4">
             {a.created_at && (
               <StatItem label="Member since" value={formatDate(a.created_at).replace(/^\w+, /, "")} />
             )}
@@ -119,7 +119,7 @@ export default function ProfilePage() {
         </section>
       }
     >
-      <div className="space-y-10">
+      <div className="space-y-10 max-sm:space-y-8">
         {hasGear && (
           <CollapsibleSection title="Gear">
             <div className="grid gap-6 sm:grid-cols-2">

@@ -2,14 +2,16 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import DashboardTemplate from "../templates/DashboardTemplate";
 import FilterTabs from "../molecules/FilterTabs";
+import FilterPanel from "../molecules/FilterPanel";
 import Notice from "../molecules/Notice";
+import PageHeader from "../molecules/PageHeader";
 import Spinner from "../atoms/Spinner";
 import StatItem from "../molecules/StatItem";
 import { useCalendar } from "../../hooks/useCalendar";
 import { activityHref } from "../../hooks/useRoute";
 import { isDemo } from "../../services/auth";
 import { formatDistance, formatDuration, formatElevation } from "../../utils/format";
-import { formatMetric, localNow, metricValue, METRIC_LABELS } from "../../utils/periodStats";
+import { formatMetric, formatMetricTick, localNow, metricValue, METRIC_LABELS } from "../../utils/periodStats";
 import type { Metric } from "../../utils/periodStats";
 import type { CalendarDay } from "../../types/calendar";
 import type { Totals } from "../../types/statistics";
@@ -105,10 +107,18 @@ export default function CalendarPage() {
     setSelectedDate(periodRange(anchor, next).from);
   };
 
+  const openMonth = (month: number) => {
+    const first = dateAt(Date.UTC(asDate(from).getUTCFullYear(), month, 1));
+    setView("month");
+    setAnchor(first);
+    setSelectedDate(first);
+  };
+  const viewTabs = <FilterTabs options={VIEW_OPTIONS} value={view} onChange={changeView} label="Calendar view" />;
+
   if (isDemo) {
     return (
       <DashboardTemplate
-        header={<header className="pt-8"><h1 className="text-3xl font-extrabold tracking-tight">Calendar</h1></header>}
+        header={<PageHeader title="Calendar" />}
         notice={<Notice>Activity history comes from the Straapp API, which demo mode doesn&apos;t use.</Notice>}
       />
     );
@@ -117,30 +127,30 @@ export default function CalendarPage() {
   return (
     <DashboardTemplate
       header={
-        <header className="pt-8">
-          <h1 className="text-3xl font-extrabold tracking-tight">Calendar</h1>
-          <p className="mt-1 text-mute">Your training history, day by day.</p>
-        </header>
+        <PageHeader title="Calendar" description="Your training history, day by day." />
       }
       notice={error && <Notice tone="error" actionLabel="Try again" onAction={retry}>{error}</Notice>}
       filters={
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <FilterTabs options={VIEW_OPTIONS} value={view} onChange={changeView} label="Calendar view" />
-            <div className="flex items-center gap-2">
-              <button type="button" aria-label="Previous period" title="Previous period" onClick={() => move(-1)} className="rounded-md border border-line bg-chalk p-2 hover:bg-raised">
+            <div className="max-sm:hidden">{viewTabs}</div>
+            <div className="flex items-center gap-2 max-sm:w-full">
+              <button type="button" aria-label="Previous period" title="Previous period" onClick={() => move(-1)} className="tap flex items-center justify-center rounded-md border border-line bg-chalk p-2 hover:bg-raised">
                 <ChevronLeft className="size-4" aria-hidden="true" />
               </button>
-              <p className="min-w-36 text-center font-semibold" aria-live="polite">{periodLabel(from, to, view)}</p>
-              <button type="button" aria-label="Next period" title="Next period" onClick={() => move(1)} className="rounded-md border border-line bg-chalk p-2 hover:bg-raised">
+              <p className="min-w-36 text-center max-sm:min-w-0 max-sm:flex-1 font-semibold" aria-live="polite">{periodLabel(from, to, view)}</p>
+              <button type="button" aria-label="Next period" title="Next period" onClick={() => move(1)} className="tap flex items-center justify-center rounded-md border border-line bg-chalk p-2 hover:bg-raised">
                 <ChevronRight className="size-4" aria-hidden="true" />
               </button>
-              <button type="button" onClick={() => { setAnchor(today); setSelectedDate(today); }} className="rounded-md border border-line bg-chalk px-3 py-2 text-sm font-semibold hover:bg-raised">
+              <button type="button" onClick={() => { setAnchor(today); setSelectedDate(today); }} className="tap rounded-md border border-line bg-chalk px-3 py-2 text-sm font-semibold hover:bg-raised">
                 Today
               </button>
             </div>
           </div>
-          <FilterTabs options={METRIC_OPTIONS} value={metric} onChange={setMetric} label="Daily measure" />
+          <FilterPanel caption="View" summary={`${VIEW_OPTIONS.find((o) => o.id === view)!.label} · ${METRIC_LABELS[metric]}`}>
+            <div className="mb-3 sm:hidden">{viewTabs}</div>
+            <FilterTabs options={METRIC_OPTIONS} value={metric} onChange={setMetric} label="Daily measure" />
+          </FilterPanel>
         </div>
       }
     >
@@ -159,7 +169,7 @@ export default function CalendarPage() {
           </section>
 
           {view === "year" ? (
-            <section aria-label="Activity calendar by month" className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
+            <section aria-label="Activity calendar by month" className="grid grid-cols-2 gap-x-6 gap-y-5 max-sm:gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {Array.from({ length: 12 }, (_, month) => (
                 <MiniMonth
                   key={month}
@@ -170,6 +180,7 @@ export default function CalendarPage() {
                   metric={metric}
                   maxMetric={maxMetric}
                   onSelect={setSelectedDate}
+                  onOpen={() => openMonth(month)}
                 />
               ))}
             </section>
@@ -199,7 +210,8 @@ export default function CalendarPage() {
             </section>
           )}
 
-          <section aria-labelledby="selected-day-title" className="border-t border-line pt-4">
+          {/* A phone's year has months to open, not days to pick. */}
+          <section aria-labelledby="selected-day-title" className={`border-t border-line pt-4 ${view === "year" ? "max-sm:hidden" : ""}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="selected-day-title" className="text-xl font-bold">{fullDate(selectedDate)}</h2>
               {selected && <p className="text-sm text-mute">{formatMetric(metric, metricValue(selected.totals, metric))}</p>}
@@ -209,7 +221,7 @@ export default function CalendarPage() {
                 {selected.activities.map((activity) => (
                   <li key={activity.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3">
                     <div className="min-w-0">
-                      <a href={activityHref(activity.id)} className="font-semibold hover:underline">{activity.name}</a>
+                      <a href={activityHref(activity.id)} className="font-semibold hover:underline max-sm:inline-block max-sm:py-1.5">{activity.name}</a>
                       <p className="text-sm text-mute">{activity.sportType} · {formatDistance(activity.distance)} · {formatDuration(activity.movingTime)}</p>
                     </div>
                     <p className="num text-sm text-mute">{formatElevation(activity.elevation)}</p>
@@ -281,15 +293,21 @@ function DayCell({ date, day, metric, maxMetric, selected, onSelect, compact }: 
       title={label}
       onClick={() => onSelect(date)}
       className={`relative flex w-full flex-col items-start border text-left transition-colors hover:border-ink ${
-        compact ? "h-7 justify-center border-transparent p-0.5 text-[11px] leading-none" : "min-h-16 border-line p-1.5 sm:min-h-20 sm:p-2"
+        compact ? "h-7 justify-center border-transparent p-0.5 text-[11px] leading-none" : "min-h-16 border-line p-1.5 max-sm:p-1 sm:min-h-20 sm:p-2"
       } ${selected ? "z-10 border-2 border-ink" : ""}`}
       style={dayStyle(amount, maxMetric)}
     >
       <span className={`num font-semibold ${compact ? "mx-auto" : "text-sm leading-tight"}`}>{dayNumber}</span>
       {!compact && (
         <>
-          {day && <span className="mt-auto pt-1 text-xs font-semibold leading-tight sm:text-sm">{formatMetric(metric, amount)}</span>}
-          {day && <span className="text-xs leading-tight text-day-mute">{day.totals.count} {day.totals.count === 1 ? "activity" : "activities"}</span>}
+          {day && <span className="mt-auto pt-1 text-xs font-semibold leading-tight max-sm:hidden sm:text-sm">{formatMetric(metric, amount)}</span>}
+          {/* Rounded, to fit; the day's own list below has the exact figures. */}
+          {day && (
+            <span className="num mt-auto pt-1 text-xs font-semibold leading-tight sm:hidden">
+              {metric === "time" ? formatMetric(metric, amount) : formatMetricTick(metric, amount)}
+            </span>
+          )}
+          {day && <span className="text-xs leading-tight text-day-mute max-sm:hidden">{day.totals.count} {day.totals.count === 1 ? "activity" : "activities"}</span>}
         </>
       )}
       {compact && day && <span className="mx-auto mt-0.5 size-1 rounded-full bg-ink" aria-hidden="true" />}
@@ -305,6 +323,8 @@ interface MiniMonthProps {
   metric: Metric;
   maxMetric: number;
   onSelect: (date: string) => void;
+  /** Shows the month by itself. */
+  onOpen: () => void;
 }
 
 function MiniMonth(props: MiniMonthProps) {
@@ -315,19 +335,55 @@ function MiniMonth(props: MiniMonthProps) {
   const total = sumTotals(monthDays);
 
   return (
-    <div>
-      <button
-        type="button"
-        onClick={() => props.onSelect(dateAt(Date.UTC(props.year, props.month, 1)))}
-        className="mb-2 flex w-full items-baseline justify-between border-b border-line pb-1 text-left hover:text-mute"
-      >
-        <span className="font-bold">{monthName(props.year, props.month)}</span>
-        <span className="num text-xs text-mute">{formatMetric(props.metric, metricValue(total, props.metric))}</span>
-      </button>
-      <div className="mb-1 grid grid-cols-7 text-center text-[10px] text-mute" aria-hidden="true">
-        {WEEKDAYS.map((weekday) => <span key={weekday}>{weekday[0]}</span>)}
+    <>
+      <MonthTile {...props} total={total} />
+      <div className="max-sm:hidden">
+        <button
+          type="button"
+          onClick={() => props.onSelect(dateAt(Date.UTC(props.year, props.month, 1)))}
+          className="mb-2 flex w-full items-baseline justify-between border-b border-line pb-1 text-left hover:text-mute"
+        >
+          <span className="font-bold">{monthName(props.year, props.month)}</span>
+          <span className="num text-xs text-mute">{formatMetric(props.metric, metricValue(total, props.metric))}</span>
+        </button>
+        <div className="mb-1 grid grid-cols-7 text-center text-[10px] text-mute" aria-hidden="true">
+          {WEEKDAYS.map((weekday) => <span key={weekday}>{weekday[0]}</span>)}
+        </div>
+        <MonthGrid {...props} compact />
       </div>
-      <MonthGrid {...props} compact />
-    </div>
+    </>
+  );
+}
+
+// A month of the year on a phone, where single days would be too small to press: its shape at a
+// glance, its total, and all of it one button that opens the month.
+function MonthTile({ year, month, dayByDate, metric, maxMetric, total, onOpen }: MiniMonthProps & { total: Totals }) {
+  const offset = mondayOffset(new Date(Date.UTC(year, month, 1)));
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+
+  return (
+    <button type="button" onClick={onOpen} className="flex flex-col rounded-lg border border-line bg-chalk p-3 text-left sm:hidden">
+      <span className="font-bold">{monthName(year, month)}</span>
+      <span className="num text-sm">{formatMetric(metric, metricValue(total, metric))}</span>
+      <span className="num text-xs text-mute">
+        {total.count} {total.count === 1 ? "activity" : "activities"}
+      </span>
+      <span className="mt-2 grid w-full grid-cols-7 gap-0.5" aria-hidden="true">
+        {Array.from({ length: daysInMonth }, (_, i) => {
+          const day = dayByDate.get(dateAt(Date.UTC(year, month, i + 1)));
+          const amount = day ? metricValue(day.totals, metric) : 0;
+          return (
+            <span
+              key={i}
+              className={`aspect-square rounded-xs ${amount > 0 ? "" : "bg-line/60"}`}
+              style={{
+                ...(i === 0 && { gridColumnStart: offset + 1 }),
+                ...(amount > 0 && { backgroundColor: `rgba(27, 175, 122, ${0.35 + (amount / maxMetric) * 0.65})` }),
+              }}
+            />
+          );
+        })}
+      </span>
+    </button>
   );
 }

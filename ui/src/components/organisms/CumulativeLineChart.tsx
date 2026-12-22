@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from "react";
-import type { PointerEvent } from "react";
-import { niceTicks } from "../../utils/chartTicks";
+import { labelStep, niceTicks } from "../../utils/chartTicks";
+import { useChartPointer } from "../../hooks/useChartPointer";
 import { useElementWidth } from "../../hooks/useElementWidth";
+import ChartTooltip from "../molecules/ChartTooltip";
 
 const PAD_LEFT = 64;
 const PAD_RIGHT = 12;
@@ -100,6 +101,8 @@ export default function CumulativeLineChart({
     return out;
   }, [from, to, customXTicks]);
 
+  const labelledEvery = labelStep(xTicks.map((t) => t.label), plotW / Math.max(1, xTicks.length));
+
   const paths = useMemo(
     () =>
       series.map((s) => {
@@ -116,12 +119,13 @@ export default function CumulativeLineChart({
     [series, from, to, plotW, plotH, yMax]
   );
 
-  const onMove = (e: PointerEvent<SVGRectElement>) => {
-    const rect = wrapRef.current?.getBoundingClientRect();
-    if (!rect || plotW <= 0) return;
-    const f = Math.min(1, Math.max(0, (e.clientX - rect.left - PAD_LEFT) / plotW));
-    setHoverT(from + f * span);
-  };
+  const pointer = useChartPointer(
+    wrapRef,
+    (px) => {
+      if (plotW > 0) setHoverT(from + Math.min(1, Math.max(0, (px - PAD_LEFT) / plotW)) * span);
+    },
+    () => setHoverT(null)
+  );
 
   const hoverX = hoverT !== null ? x(hoverT) : 0;
   const rows =
@@ -136,7 +140,7 @@ export default function CumulativeLineChart({
   return (
     <div ref={wrapRef} className="relative w-full" style={{ height }}>
       {width > 0 && (
-        <svg width={width} height={height} className="block touch-none select-none" aria-hidden="true">
+        <svg width={width} height={height} className="block touch-pan-y touch-pinch-zoom select-none" aria-hidden="true">
           {ticks.map((t) => (
             <g key={t}>
               <line x1={PAD_LEFT} x2={width - PAD_RIGHT} y1={y(t)} y2={y(t)} className="stroke-line" />
@@ -145,12 +149,14 @@ export default function CumulativeLineChart({
               </text>
             </g>
           ))}
-          {xTicks.map(({ t, label }) => (
+          {xTicks.map(({ t, label }, i) => (
             <g key={t}>
               <line x1={x(t)} x2={x(t)} y1={PAD_TOP} y2={baseline} className="stroke-line" strokeDasharray="2 4" />
-              <text x={x(t)} y={baseline + 17} textAnchor="middle" className="num fill-mute text-xs">
-                {label}
-              </text>
+              {i % labelledEvery === 0 && (
+                <text x={x(t)} y={baseline + 17} textAnchor="middle" className="num fill-mute text-xs">
+                  {label}
+                </text>
+              )}
             </g>
           ))}
           <line x1={PAD_LEFT} x2={width - PAD_RIGHT} y1={baseline} y2={baseline} className="stroke-mute" />
@@ -175,22 +181,14 @@ export default function CumulativeLineChart({
             height={height}
             fill="transparent"
             style={{ pointerEvents: "all" }}
-            onPointerMove={onMove}
-            onPointerDown={onMove}
-            onPointerLeave={() => setHoverT(null)}
+            {...pointer}
             className="cursor-crosshair"
           />
         </svg>
       )}
 
       {hoverT !== null && (
-        <div
-          className="pointer-events-none absolute top-0 z-10 min-w-52 rounded-md border border-line bg-chalk px-3 py-2 text-sm shadow-md"
-          style={{
-            left: hoverX,
-            transform: hoverX > width / 2 ? "translateX(calc(-100% - 12px))" : "translateX(12px)",
-          }}
-        >
+        <ChartTooltip x={hoverX} width={width} gap={12} className="min-w-52">
           <p className="mb-1 font-semibold">{formatDate(hoverT)}</p>
           {rows.length === 0 && <p className="text-mute">Nothing logged yet</p>}
           {rows.map(({ s, v }) => (
@@ -200,7 +198,7 @@ export default function CumulativeLineChart({
               <span className="num ml-auto pl-3 font-bold">{format(v)}</span>
             </p>
           ))}
-        </div>
+        </ChartTooltip>
       )}
     </div>
   );

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import FilterTabs from "../molecules/FilterTabs";
+import RowCards from "../molecules/RowCards";
 import { activityHref } from "../../hooks/useRoute";
 import { formatDistance, formatDuration, formatElevation, formatShortDate } from "../../utils/format";
 import { GROUPS } from "../../utils/sports";
@@ -37,9 +38,26 @@ function TotalsRow({ label, totals, strong = false }: { label: string; totals: T
   );
 }
 
+const totalsCard = (id: string, title: string, totals: Totals) => ({
+  id,
+  title,
+  value: formatDistance(totals.distance),
+  details: [
+    { label: "Activities", value: totals.count.toLocaleString() },
+    { label: "Time", value: formatDuration(totals.movingTime) },
+    { label: "Elevation", value: formatElevation(totals.elevation) },
+  ],
+});
+
+function PeriodCards({ period }: { period: PeriodTotals }) {
+  const rows = period.sports.map((s) => totalsCard(s.sport, GROUPS[s.sport].label, s.totals));
+  if (rows.length > 1) rows.push(totalsCard("all", "All sports", period.all));
+  return <RowCards label={`${PERIOD_TITLES[period.period]}, per sport`} rows={rows} />;
+}
+
 function PeriodTable({ period }: { period: PeriodTotals }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-line bg-chalk">
+    <div className="overflow-x-auto rounded-lg border border-line bg-chalk max-sm:hidden">
       <table className="w-full text-left text-sm whitespace-nowrap">
         <caption className="sr-only">{PERIOD_TITLES[period.period]}, per sport</caption>
         <thead className="border-b border-line text-mute">
@@ -71,7 +89,7 @@ function Record({ label, activity, value }: { label: string; activity: ActivityR
     <div className="min-w-0">
       <dt className="text-sm text-mute">{label}</dt>
       <dd className="num text-xl leading-tight font-bold">{value}</dd>
-      <dd className="truncate text-sm">
+      <dd className="text-sm break-words sm:truncate">
         <a href={activityHref(activity.id)} className="hover:underline">
           {activity.name}
         </a>{" "}
@@ -122,7 +140,10 @@ export default function AthleteStatsPanel({ totals }: AthleteStatsPanelProps) {
               {period.all.count === 0 ? (
                 <p className="text-sm text-mute">No activities in this period.</p>
               ) : (
-                <PeriodTable period={period} />
+                <>
+                  <PeriodCards period={period} />
+                  <PeriodTable period={period} />
+                </>
               )}
             </div>
           ))}

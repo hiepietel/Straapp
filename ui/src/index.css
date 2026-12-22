@@ -35,9 +35,26 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Big enough for a finger (44 x 44 px) on phones and other touch screens; no change with a mouse. */
+@utility tap {
+  @media (width < 40rem), (pointer: coarse) {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
+
 @layer base {
   :root {
     color-scheme: light dark;
+    /* How much of the bottom of the screen the phone's navigation bar covers. */
+    --bottom-nav: 0px;
+  }
+  @media (width < 40rem) {
+    :root {
+      --bottom-nav: calc(3.5rem + 1px + env(safe-area-inset-bottom));
+      /* Keeps what the keyboard moves to out from under the two fixed bars. */
+      scroll-padding-block: calc(4rem + env(safe-area-inset-top)) calc(var(--bottom-nav) + 0.5rem);
+    }
   }
 
   /* Dark theme, from the system setting. Text/background pairs keep at least 4.5:1 contrast.
@@ -63,6 +80,8 @@
 
   body {
     @apply bg-pavement text-ink font-sans antialiased;
+    /* Beside a notch, with the phone on its side. */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
   :focus-visible {
     outline: 2px solid var(--color-focus);
@@ -72,5 +91,28 @@
      clickable button in the app should still look clickable on hover. */
   button:not(:disabled) {
     cursor: pointer;
+  }
+}
+
+/* Outside the layers, to win over the utilities and over Leaflet's own (unlayered) styles, which also
+   have to be out-specified (hence the doubled class). */
+@media (width < 40rem), (pointer: coarse) {
+  /* Safari on iPhone zooms the page in on a smaller field. */
+  select,
+  input {
+    font-size: 1rem;
+  }
+  .leaflet-container.leaflet-container .leaflet-bar a,
+  .leaflet-container.leaflet-container .leaflet-popup a.leaflet-popup-close-button {
+    width: 2.75rem;
+    height: 2.75rem;
+    line-height: 2.75rem;
+  }
+  .leaflet-container .leaflet-popup-content {
+    margin-right: 2.75rem;
+  }
+  .leaflet-container .leaflet-popup-content li a {
+    display: inline-block;
+    padding-block: 0.375rem;
   }
 }

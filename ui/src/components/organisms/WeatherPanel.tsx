@@ -1,6 +1,7 @@
 import WeatherCharts from "./WeatherCharts";
 import StatItem from "../molecules/StatItem";
 import Notice from "../molecules/Notice";
+import RowCards from "../molecules/RowCards";
 import { activitySamples, compass, describeWeather, formatRain, formatTemp, formatWind, summarize } from "../../utils/weather";
 import type { ActivityWeather } from "../../types/weather";
 
@@ -76,8 +77,34 @@ export default function WeatherPanel({ weather }: WeatherPanelProps) {
       </div>
 
       <details className="rounded-lg border border-line bg-chalk">
-        <summary className="cursor-pointer px-4 py-2 text-sm font-semibold">Every 15 minutes</summary>
-        <div className="overflow-x-auto border-t border-line">
+        <summary className="tap cursor-pointer px-4 py-2 max-sm:py-3 text-sm font-semibold">Every 15 minutes</summary>
+        <div className="border-t border-line p-2 sm:hidden">
+          <RowCards
+            label="Weather every 15 minutes"
+            rows={weather.samples.map((h) => ({
+              id: h.time,
+              title: (
+                <>
+                  <span className="num">{localHour(h.time)}</span>{" "}
+                  <span className="font-normal">· {describeWeather(h.weatherCode, h.isDay).label}</span>
+                </>
+              ),
+              value: h.temperature === null ? "—" : formatTemp(h.temperature),
+              details: [
+                { label: "Feels like", value: h.apparentTemperature === null ? "—" : formatTemp(h.apparentTemperature) },
+                { label: "Precip.", value: h.precipitation === null ? "—" : formatRain(h.precipitation) },
+                {
+                  label: "Wind",
+                  value: h.windSpeed === null ? "—" : `${formatWind(h.windSpeed)}${h.windDirection === null ? "" : ` ${compass(h.windDirection)}`}`,
+                },
+                { label: "Gusts", value: h.windGusts === null ? "—" : formatWind(h.windGusts) },
+                { label: "Humidity", value: h.relativeHumidity === null ? "—" : `${h.relativeHumidity}%` },
+                { label: "Clouds", value: h.cloudCover === null ? "—" : `${h.cloudCover}%` },
+              ],
+            }))}
+          />
+        </div>
+        <div className="overflow-x-auto border-t border-line max-sm:hidden">
           <table className="w-full text-left text-sm whitespace-nowrap">
             <thead className="border-b border-line text-mute">
               <tr>

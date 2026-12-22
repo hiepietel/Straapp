@@ -4,7 +4,10 @@ import StackedBarChart from "../organisms/StackedBarChart";
 import CumulativeLineChart from "../organisms/CumulativeLineChart";
 import CollapsibleSection from "../molecules/CollapsibleSection";
 import FilterTabs from "../molecules/FilterTabs";
+import FilterPanel from "../molecules/FilterPanel";
 import Notice from "../molecules/Notice";
+import PageHeader from "../molecules/PageHeader";
+import RowCards from "../molecules/RowCards";
 import StatItem from "../molecules/StatItem";
 import Spinner from "../atoms/Spinner";
 import { useDeviceReport } from "../../hooks/useDeviceReport";
@@ -91,7 +94,7 @@ export default function DevicesPage() {
   if (isDemo) {
     return (
       <DashboardTemplate
-        header={<header className="pt-8"><h1 className="text-3xl font-extrabold tracking-tight">Devices</h1></header>}
+        header={<PageHeader title="Devices" />}
         notice={<Notice>Device statistics come from the Straapp API, which demo mode doesn&apos;t use.</Notice>}
       />
     );
@@ -100,13 +103,16 @@ export default function DevicesPage() {
   return (
     <DashboardTemplate
       header={
-        <header className="pt-8">
-          <h1 className="text-3xl font-extrabold tracking-tight">Devices</h1>
-          <p className="mt-1 text-mute">Your activity totals grouped by recording device.</p>
-        </header>
+        <PageHeader title="Devices" description="Your activity totals grouped by recording device." />
       }
       notice={error && <Notice tone="error" actionLabel="Try again" onAction={retry}>{error}</Notice>}
-      filters={ready && <FilterTabs options={METRIC_OPTIONS} value={metric} onChange={setMetric} label="Measure" />}
+      filters={
+        ready && (
+          <FilterPanel caption="Measure" summary={METRIC_LABELS[metric]}>
+            <FilterTabs options={METRIC_OPTIONS} value={metric} onChange={setMetric} label="Measure" />
+          </FilterPanel>
+        )
+      }
     >
       {status === "loading" && <div className="flex flex-col items-center gap-3 py-24"><Spinner label="Loading device statistics" /></div>}
 
@@ -115,7 +121,7 @@ export default function DevicesPage() {
       )}
 
       {ready && devices.length > 0 && (
-        <div className="space-y-10">
+        <div className="space-y-10 max-sm:space-y-8">
           <section aria-label="All devices together" className="rounded-lg border border-line bg-chalk p-4">
             <p className="text-sm text-mute">
               {devices.length} {devices.length === 1 ? "device" : "devices"} in your synced history
@@ -129,28 +135,35 @@ export default function DevicesPage() {
             </dl>
           </section>
 
-          <div className="flex flex-col gap-3 border-t border-line pt-6">
-            <FilterTabs options={RANGE_OPTIONS} value={range} onChange={setRange} label="Time range" />
-            <div role="group" aria-label="Devices shown in charts" className="flex flex-wrap gap-2">
-              {devices.map((device) => {
-                const on = !hidden.has(device.name);
-                const color = gearColor(device.color);
-                return (
-                  <button
-                    key={device.name}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => toggle(device.name)}
-                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-semibold ${
-                      on ? "border-ink/30 bg-chalk" : "border-line text-mute hover:bg-chalk"
-                    }`}
-                  >
-                    <span className="size-3.5 rounded-sm border-2" style={{ borderColor: color, backgroundColor: on ? color : "transparent" }} aria-hidden="true" />
-                    {device.name}
-                  </button>
-                );
-              })}
-            </div>
+          <div className="border-t border-line pt-6">
+            <FilterPanel
+              caption="Charts"
+              summary={`${RANGE_OPTIONS.find((o) => o.id === range)!.label} · ${charted.length === devices.length ? "all devices" : `${charted.length} of ${devices.length} devices`}`}
+            >
+              <div className="flex flex-col gap-3">
+                <FilterTabs options={RANGE_OPTIONS} value={range} onChange={setRange} label="Time range" />
+                <div role="group" aria-label="Devices shown in charts" className="flex flex-wrap gap-2">
+                  {devices.map((device) => {
+                    const on = !hidden.has(device.name);
+                    const color = gearColor(device.color);
+                    return (
+                      <button
+                        key={device.name}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => toggle(device.name)}
+                        className={`tap inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm font-semibold ${
+                          on ? "border-ink/30 bg-chalk" : "border-line text-mute hover:bg-chalk"
+                        }`}
+                      >
+                        <span className="size-3.5 rounded-sm border-2" style={{ borderColor: color, backgroundColor: on ? color : "transparent" }} aria-hidden="true" />
+                        {device.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </FilterPanel>
           </div>
 
           <CollapsibleSection title={`${METRIC_LABELS[metric]} per month`}>
@@ -214,7 +227,26 @@ export default function DevicesPage() {
           )}
 
           <CollapsibleSection title="Usage in this period">
-            <div className="overflow-x-auto rounded-lg border border-line bg-chalk">
+            <RowCards
+              label="Usage per device in the chosen time range"
+              rows={charted.map((d) => {
+                const t = windowTotals.get(d.name);
+                const share = windowSum > 0 ? value(t) / windowSum : 0;
+                return {
+                  id: d.name,
+                  title: d.name,
+                  value: formatDistance(t?.distance ?? 0),
+                  share: { fraction: share, color: gearColor(d.color) },
+                  details: [
+                    { label: `Share of ${METRIC_LABELS[metric].toLowerCase()}`, value: `${Math.round(share * 100)}%` },
+                    { label: "Time", value: formatDuration(t?.movingTime ?? 0) },
+                    { label: "Elevation", value: formatElevation(t?.elevation ?? 0) },
+                    { label: "Activities", value: t?.count ?? 0 },
+                  ],
+                };
+              })}
+            />
+            <div className="overflow-x-auto rounded-lg border border-line bg-chalk max-sm:hidden">
               <table className="w-full text-left text-sm whitespace-nowrap">
                 <caption className="sr-only">Usage per device in the chosen time range</caption>
                 <thead className="border-b border-line text-mute">

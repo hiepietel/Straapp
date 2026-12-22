@@ -8,13 +8,17 @@ import CollapsibleSection from "../molecules/CollapsibleSection";
 import DeltaBadge from "../molecules/DeltaBadge";
 import FilterTabs from "../molecules/FilterTabs";
 import SportTypeFilter from "../molecules/SportTypeFilter";
+import FilterPanel from "../molecules/FilterPanel";
 import Notice from "../molecules/Notice";
+import PageHeader from "../molecules/PageHeader";
+import RowCards from "../molecules/RowCards";
 import Spinner from "../atoms/Spinner";
 import Button from "../atoms/Button";
 import { useStatistics } from "../../hooks/useStatistics";
 import { isDemo } from "../../services/auth";
 import { METRIC_LABELS, formatMetric, formatMetricTick, localNow, metricValue } from "../../utils/periodStats";
 import type { Metric } from "../../utils/periodStats";
+import { chosenSportsLabel } from "../../utils/sports";
 import type { PeriodComparison, Totals } from "../../types/statistics";
 import type { FilterOption } from "../molecules/FilterTabs";
 
@@ -211,25 +215,32 @@ export default function StatisticsPage() {
     return (
       <DashboardTemplate
         header={
-          <header className="pt-8">
-            <h1 className="text-3xl font-extrabold tracking-tight">Statistics</h1>
-          </header>
+          <PageHeader title="Statistics" />
         }
         notice={<Notice>Statistics come from the Straapp API, which demo mode doesn't use.</Notice>}
       />
     );
   }
 
-  const selectClass = "rounded-md border border-line bg-chalk px-2 py-1.5 text-sm font-semibold text-ink";
+  const selectClass = "tap rounded-md border border-line bg-chalk px-2 py-1.5 text-sm font-semibold text-ink";
   const dash = <span className="text-mute">—</span>;
+  const filterSummary = [
+    METRIC_LABELS[metric],
+    `${year} vs ${compareYears.length > 2 ? `${compareYears.length} years` : compareYears.join(", ")}`,
+    chosenSportsLabel(sportTypeOptions, sportTypes),
+  ].join(" · ");
+  /** A compared year on a phone's card: its value, and how the chosen year differs from it. */
+  const versus = (current: number | null, compared: number) => (
+    <span className="inline-flex items-baseline gap-1.5">
+      {fmt(compared)}
+      {current !== null && <DeltaBadge current={current} previous={compared} />}
+    </span>
+  );
 
   return (
     <DashboardTemplate
       header={
-        <header className="pt-8">
-          <h1 className="text-3xl font-extrabold tracking-tight">Statistics</h1>
-          <p className="mt-1 text-mute">How your training compares with the periods before.</p>
-        </header>
+        <PageHeader title="Statistics" description="How your training compares with the periods before." />
       }
       notice={
         error && (
@@ -240,54 +251,56 @@ export default function StatisticsPage() {
       }
       filters={
         ready && (
-          <div className="flex flex-col gap-3">
-            <SportTypeFilter types={sportTypeOptions} value={sportTypes} onChange={setSportTypes} />
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <FilterTabs options={METRIC_OPTIONS} value={metric} onChange={setMetric} label="Measure" />
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="flex items-center gap-2 text-sm text-mute">
-                  Year
-                  <select value={year} onChange={(e) => setYear(Number(e.target.value))} className={selectClass}>
-                    {years.map((y) => (
-                      <option key={y} value={y}>
-                        {y}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="flex flex-wrap items-center gap-2 text-sm text-mute" role="group" aria-label="Compared with">
-                  compared with
-                  {compareOptions.map((y) => {
-                    const on = compareYears.includes(y);
-                    const color = on ? colors[shownCompareYears.indexOf(y)] : undefined;
-                    return (
+          <FilterPanel summary={filterSummary}>
+            <div className="flex flex-col gap-3">
+              <SportTypeFilter types={sportTypeOptions} value={sportTypes} onChange={setSportTypes} />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <FilterTabs options={METRIC_OPTIONS} value={metric} onChange={setMetric} label="Measure" />
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="flex items-center gap-2 text-sm text-mute">
+                    Year
+                    <select value={year} onChange={(e) => setYear(Number(e.target.value))} className={selectClass}>
+                      {years.map((y) => (
+                        <option key={y} value={y}>
+                          {y}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-mute" role="group" aria-label="Compared with">
+                    compared with
+                    {compareOptions.map((y) => {
+                      const on = compareYears.includes(y);
+                      const color = on ? colors[shownCompareYears.indexOf(y)] : undefined;
+                      return (
+                        <button
+                          key={y}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => toggleCompareYear(y)}
+                          className={`tap num inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-1 font-semibold transition-colors ${
+                            on ? "border-ink bg-ink text-chalk" : "border-line bg-chalk text-ink hover:bg-raised"
+                          }`}
+                        >
+                          {color && <span className="size-2.5 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />}
+                          {y}
+                        </button>
+                      );
+                    })}
+                    {compareOptions.length > 1 && (
                       <button
-                        key={y}
                         type="button"
-                        aria-pressed={on}
-                        onClick={() => toggleCompareYear(y)}
-                        className={`num inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-semibold transition-colors ${
-                          on ? "border-ink bg-ink text-chalk" : "border-line bg-chalk text-ink hover:bg-raised"
-                        }`}
+                        onClick={() => setCompareChoice(compareOptions.slice(0, MAX_COMPARE_YEARS))}
+                        className="tap rounded-full px-2 py-1 font-semibold text-ink underline-offset-2 hover:underline"
                       >
-                        {color && <span className="size-2.5 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />}
-                        {y}
+                        {compareOptions.length > MAX_COMPARE_YEARS ? `Last ${MAX_COMPARE_YEARS}` : "All"}
                       </button>
-                    );
-                  })}
-                  {compareOptions.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setCompareChoice(compareOptions.slice(0, MAX_COMPARE_YEARS))}
-                      className="rounded-full px-2 py-1 font-semibold text-ink underline-offset-2 hover:underline"
-                    >
-                      {compareOptions.length > MAX_COMPARE_YEARS ? `Last ${MAX_COMPARE_YEARS}` : "All"}
-                    </button>
-                  )}
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          </FilterPanel>
         )
       }
     >
@@ -298,10 +311,10 @@ export default function StatisticsPage() {
       )}
 
       {ready && (
-        <div className="space-y-10">
-          <section aria-label="So far this period" className="grid gap-4 sm:grid-cols-3">
+        <div className="space-y-10 max-sm:space-y-8">
+          <section aria-label="So far this period" className="grid gap-4 max-sm:gap-3 sm:grid-cols-3">
             {toDate.map((c) => (
-              <div key={c.label} className="rounded-lg border border-line bg-chalk p-4">
+              <div key={c.label} className="rounded-lg border border-line bg-chalk p-4 max-sm:p-3">
                 <p className="text-sm text-mute">{c.label}</p>
                 <p className="num mt-1 text-3xl leading-tight font-bold">{fmt(c.current)}</p>
                 <div className="mt-2 flex flex-wrap items-baseline gap-x-2 text-sm">
@@ -354,7 +367,33 @@ export default function StatisticsPage() {
               />
             </div>
 
-            <div className="mt-4 overflow-x-auto rounded-lg border border-line bg-chalk">
+            <div className="mt-4 sm:hidden">
+              <RowCards
+                label={`${METRIC_LABELS[metric]} per month of ${year}`}
+                rows={[
+                  ...monthRows
+                    .filter((m) => m.current !== null || m.compared.some((c) => c > 0))
+                    .map((m) => ({
+                      id: m.month,
+                      title: monthName(m.month - 1, "long"),
+                      value: m.current === null ? dash : fmt(m.current),
+                      details: [
+                        ...(m.current === null
+                          ? []
+                          : [{ label: "vs previous month", value: <DeltaBadge current={m.current} previous={m.previousMonth} /> }]),
+                        ...shownCompareYears.map((y, i) => ({ label: String(y), value: versus(m.current, m.compared[i] ?? 0) })),
+                      ],
+                    })),
+                  {
+                    id: "total",
+                    title: isCurrentYear ? `Jan – ${monthName(monthsSoFar - 1, "short")}` : "Total",
+                    value: fmt(yearTotal),
+                    details: shownCompareYears.map((y, i) => ({ label: String(y), value: versus(yearTotal, comparedTotals[i] ?? 0) })),
+                  },
+                ]}
+              />
+            </div>
+            <div className="mt-4 overflow-x-auto rounded-lg border border-line bg-chalk max-sm:hidden">
               <table className="w-full text-left text-sm whitespace-nowrap">
                 <caption className="sr-only">
                   {METRIC_LABELS[metric]} per month of {year}, compared with the month before and with{" "}
@@ -421,7 +460,32 @@ export default function StatisticsPage() {
               />
             </div>
 
-            <div className="mt-4 overflow-x-auto rounded-lg border border-line bg-chalk">
+            <div className="mt-4 sm:hidden">
+              <RowCards
+                label={`${METRIC_LABELS[metric]} per week of ${year}, newest first`}
+                rows={shownWeekRows.map((w) => ({
+                  id: w.week,
+                  title: (
+                    <>
+                      Week {w.week} <span className="font-normal text-mute">· {weekRange(w.start)}</span>
+                    </>
+                  ),
+                  value: fmt(w.total),
+                  details: [
+                    ...(w.start <= today && today < addDays(w.start, 7) ? [{ label: "so far", value: null }] : []),
+                    { label: "vs previous week", value: <DeltaBadge current={w.total} previous={w.previousWeek} /> },
+                    ...shownCompareYears.map((y, i) => {
+                      const c = w.compared[i];
+                      return {
+                        label: single ? `vs same week ${y}` : `vs ${y}`,
+                        value: c === null || c === undefined ? dash : <DeltaBadge current={w.total} previous={c} />,
+                      };
+                    }),
+                  ],
+                }))}
+              />
+            </div>
+            <div className="mt-4 overflow-x-auto rounded-lg border border-line bg-chalk max-sm:hidden">
               <table className="w-full text-left text-sm whitespace-nowrap">
                 <caption className="sr-only">
                   {METRIC_LABELS[metric]} per week of {year}, newest first
@@ -490,7 +554,34 @@ export default function StatisticsPage() {
               />
             </div>
 
-            <div className="mt-4 overflow-x-auto rounded-lg border border-line bg-chalk">
+            <div className="mt-4 sm:hidden">
+              <RowCards
+                label={`${METRIC_LABELS[metric]} per year, newest first`}
+                rows={[...yearRows].reverse().map((y) => ({
+                  id: y.year,
+                  title: y.year,
+                  value: fmt(y.total),
+                  details: [
+                    // A year in progress against a whole one would always look like a drop.
+                    ...(y.year === thisYear
+                      ? [{ label: "so far", value: null }]
+                      : y.totalBefore === null
+                        ? []
+                        : [{ label: "vs year before", value: <DeltaBadge current={y.total} previous={y.totalBefore} /> }]),
+                    {
+                      label: `By ${todayLabel}`,
+                      value: (
+                        <span className="inline-flex items-baseline gap-1.5">
+                          {fmt(y.toDate)}
+                          {y.toDateBefore !== null && <DeltaBadge current={y.toDate} previous={y.toDateBefore} />}
+                        </span>
+                      ),
+                    },
+                  ],
+                }))}
+              />
+            </div>
+            <div className="mt-4 overflow-x-auto rounded-lg border border-line bg-chalk max-sm:hidden">
               <table className="w-full text-left text-sm whitespace-nowrap">
                 <caption className="sr-only">
                   {METRIC_LABELS[metric]} per year, newest first, each compared with the year before

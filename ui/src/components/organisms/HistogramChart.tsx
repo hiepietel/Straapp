@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { niceTicks } from "../../utils/chartTicks";
+import { useChartPointer } from "../../hooks/useChartPointer";
 import { useElementWidth } from "../../hooks/useElementWidth";
+import ChartTooltip from "../molecules/ChartTooltip";
 
 const PAD_LEFT = 40;
 const PAD_RIGHT = 8;
@@ -58,8 +60,17 @@ export default function HistogramChart({ bars, color, selected, onSelect, total,
   const tip = hovered !== null ? bars[hovered] : undefined;
   const tipX = hovered !== null ? PAD_LEFT + (hovered + 0.5) * colW : 0;
 
+  const pointer = useChartPointer(
+    wrapRef,
+    (x) => {
+      const i = Math.floor((x - PAD_LEFT) / colW);
+      if (i >= 0 && i < n) setHovered(i);
+    },
+    () => setHovered(null)
+  );
+
   return (
-    <div ref={wrapRef} className="relative w-full" style={{ height }} onPointerLeave={() => setHovered(null)}>
+    <div ref={wrapRef} className="relative w-full touch-pan-y touch-pinch-zoom" style={{ height }} {...pointer}>
       {width > 0 && (
         <svg width={width} height={height} className="block select-none" aria-hidden="true">
           {ticks.map((t) => (
@@ -97,7 +108,6 @@ export default function HistogramChart({ bars, color, selected, onSelect, total,
                   height={height}
                   fill="transparent"
                   style={{ pointerEvents: "all", cursor: b.count ? "pointer" : "default" }}
-                  onPointerEnter={() => setHovered(i)}
                   onClick={() => b.count && onSelect(selected === i ? null : i)}
                 />
               </g>
@@ -108,17 +118,14 @@ export default function HistogramChart({ bars, color, selected, onSelect, total,
       )}
 
       {tip && (
-        <div
-          className="pointer-events-none absolute top-0 z-10 rounded-md border border-line bg-chalk px-3 py-2 text-sm shadow-md"
-          style={{ left: tipX, transform: tipX > width / 2 ? "translateX(calc(-100% - 10px))" : "translateX(10px)" }}
-        >
+        <ChartTooltip x={tipX} width={width}>
           <p className="font-semibold">{tip.title}</p>
           <p className="num">
             <span className="font-bold">{tip.count}×</span>
             {total > 0 && <span className="text-mute"> · {Math.round((tip.count / total) * 100)}% of activities</span>}
           </p>
-          {tip.count > 0 && <p className="text-xs text-mute">Click to list them</p>}
-        </div>
+          {tip.count > 0 && <p className="text-xs text-mute max-sm:hidden">Click to list them</p>}
+        </ChartTooltip>
       )}
     </div>
   );

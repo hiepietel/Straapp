@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from "react";
-import { niceTicks } from "../../utils/chartTicks";
+import { labelStep, niceTicks } from "../../utils/chartTicks";
+import { useChartPointer } from "../../hooks/useChartPointer";
 import { useElementWidth } from "../../hooks/useElementWidth";
+import ChartTooltip from "../molecules/ChartTooltip";
 import DeltaBadge from "../molecules/DeltaBadge";
 
 // The period being looked at is the one colour; a single period it's compared with is a quiet
@@ -95,6 +97,16 @@ export default function CompareBarChart({
   const colW = n > 0 ? plotW / n : 0;
   const gap = Math.max(1, Math.min(8, colW * 0.2));
   const barArea = colW - gap;
+  const labelledEvery = labelStep(labels, colW, labelEvery);
+
+  const pointer = useChartPointer(
+    wrapRef,
+    (x) => {
+      const i = Math.floor((x - PAD_LEFT) / colW);
+      if (i >= 0 && i < n) setHovered(i);
+    },
+    () => setHovered(null)
+  );
 
   const tooltipX = hovered !== null ? PAD_LEFT + (hovered + 0.5) * colW : 0;
   const cur = hovered !== null ? current[hovered] : null;
@@ -115,7 +127,7 @@ export default function CompareBarChart({
         ))}
       </ul>
 
-      <div ref={wrapRef} className="relative w-full" style={{ height }} onPointerLeave={() => setHovered(null)}>
+      <div ref={wrapRef} className="relative w-full touch-pan-y touch-pinch-zoom" style={{ height }} {...pointer}>
         {width > 0 && (
           <svg width={width} height={height} className="block select-none" aria-hidden="true">
             {ticks.map((t) => (
@@ -160,7 +172,7 @@ export default function CompareBarChart({
                 });
                 curBar = c ? barPath(x0 + inset, y(c), Math.max(1, barArea - inset * 2), baseline - y(c)) : "";
               }
-              const showLabel = i % labelEvery === 0;
+              const showLabel = i % labelledEvery === 0;
               return (
                 <g key={i}>
                   {bars.map((b, j) => b.d && <path key={j} d={b.d} fill={b.color} />)}
@@ -175,16 +187,6 @@ export default function CompareBarChart({
                       {label}
                     </text>
                   )}
-                  <rect
-                    x={PAD_LEFT + i * colW}
-                    y={0}
-                    width={colW}
-                    height={height}
-                    fill="transparent"
-                    style={{ pointerEvents: "all" }}
-                    onPointerEnter={() => setHovered(i)}
-                    onPointerDown={() => setHovered(i)}
-                  />
                 </g>
               );
             })}
@@ -194,13 +196,7 @@ export default function CompareBarChart({
         )}
 
         {hovered !== null && (
-          <div
-            className="pointer-events-none absolute top-0 z-10 min-w-44 rounded-md border border-line bg-chalk px-3 py-2 text-sm shadow-md"
-            style={{
-              left: tooltipX,
-              transform: tooltipX > width / 2 ? "translateX(calc(-100% - 10px))" : "translateX(10px)",
-            }}
-          >
+          <ChartTooltip x={tooltipX} width={width} className="min-w-44">
             <p className="mb-1 font-semibold">{titles[hovered]}</p>
             <p className="flex items-center gap-2">
               <span className="size-2.5 rounded-sm" style={{ backgroundColor: CURRENT_COLOR }} />
@@ -230,7 +226,7 @@ export default function CompareBarChart({
                 <DeltaBadge current={cur} previous={onlyCompared} />
               </div>
             )}
-          </div>
+          </ChartTooltip>
         )}
       </div>
     </div>

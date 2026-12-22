@@ -25,7 +25,7 @@ export default function CollapsibleSection({
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen((wasOpen) => !wasOpen)}
-          className="flex w-full items-center justify-between gap-3 border-b border-line pb-2 text-left hover:text-mute"
+          className="tap flex w-full items-center justify-between gap-3 border-b border-line pb-2 text-left hover:text-mute"
         >
           {title}
           <ChevronDown

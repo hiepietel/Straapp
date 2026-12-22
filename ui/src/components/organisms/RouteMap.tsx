@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import MapTouchHint from "../atoms/MapTouchHint";
 import MapControls from "../molecules/MapControls";
 import MapLegend from "../molecules/MapLegend";
+import { useFullscreen } from "../../hooks/useFullscreen";
 import { useMapPreferences } from "../../hooks/useMapPreferences";
 import type { LineMode } from "../../hooks/useMapPreferences";
+import { useMapTouch } from "../../hooks/useMapTouch";
 import { useRouteSurfaces } from "../../hooks/useRouteSurfaces";
 import { ELEVATION_RAMP, SPEED_RAMP, rampColor } from "../../utils/colorRamp";
 import { SURFACE_DASH, measureAtPoints, measureScale, styleRuns } from "../../utils/routeStyling";
@@ -17,9 +20,6 @@ import type { FractionRange } from "../../utils/routeFraction";
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
 const FIT_PADDING: L.PointTuple = [24, 24];
-
-// Safari on iPhone has no Fullscreen API for ordinary elements; the button is hidden there.
-const canFullscreen = typeof document !== "undefined" && document.fullscreenEnabled;
 
 export interface RouteMapProps {
   polyline: string | null | undefined;
@@ -58,7 +58,7 @@ export default function RouteMap({
   const fractions = useMemo(() => pointFractions(points), [points]);
 
   const [prefs, setPrefs] = useMapPreferences();
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const { isFullscreen, toggle: toggleFullscreen, className: fullscreenClass } = useFullscreen(frameRef);
 
   // Fall back to a plain line when the chosen measure wasn't recorded (e.g. no altitude).
   const availableModes: LineMode[] = ["solid", ...(["speed", "elevation"] as const).filter((m) => measures[m])];
@@ -103,10 +103,15 @@ export default function RouteMap({
 
     // The container's final size can settle a frame after this effect runs (e.g. it just
     // became visible inside a collapsible section), so Leaflet's cached size can be stale.
-    const raf = requestAnimationFrame(() => map.invalidateSize());
+    // It also changes in fullscreen, as a phone's map options open and close.
+    const container = containerRef.current;
+    const observer = new ResizeObserver(() => {
+      if (container.offsetWidth > 0) map.invalidateSize();
+    });
+    observer.observe(container);
 
     return () => {
-      cancelAnimationFrame(raf);
+      observer.disconnect();
       map.remove();
       mapRef.current = null;
       // All removed along with the map that owned them.
@@ -181,13 +186,6 @@ export default function RouteMap({
     };
   }, [points, lineMode, levels, prefs.routeColor, surface.status, surface.surfaces]);
 
-  // Track fullscreen from the browser's own event, so Esc (which never reaches React) is covered.
-  useEffect(() => {
-    const onChange = () => setIsFullscreen(document.fullscreenElement === frameRef.current);
-    document.addEventListener("fullscreenchange", onChange);
-    return () => document.removeEventListener("fullscreenchange", onChange);
-  }, []);
-
   // Entering or leaving fullscreen resizes the map: let Leaflet re-measure, then re-frame the
   // route. Scroll-to-zoom only in fullscreen, where there's no page to scroll instead.
   useEffect(() => {
@@ -204,15 +202,7 @@ export default function RouteMap({
     return () => cancelAnimationFrame(raf);
   }, [isFullscreen]);
 
-  const toggleFullscreen = useCallback(() => {
-    if (document.fullscreenElement) {
-      void document.exitFullscreen();
-    } else {
-      frameRef.current?.requestFullscreen().catch(() => {
-        // Refused (e.g. blocked by a permissions policy): the map just stays inline.
-      });
-    }
-  }, []);
+  const showTouchHint = useMapTouch(mapRef, isFullscreen, points);
 
   // The highlighted stretch: a dark casing with a white core, so it stands out whatever
   // colour the route itself is drawn in. Sits under the markers, over the route.
@@ -267,7 +257,7 @@ export default function RouteMap({
     <div
       ref={frameRef}
       className={`flex flex-col overflow-hidden bg-chalk ${
-        isFullscreen ? "size-full" : "rounded-lg border border-line"
+        isFullscreen ? fullscreenClass : "relative rounded-lg border border-line"
       }`}
     >
       <MapControls
@@ -281,22 +271,23 @@ export default function RouteMap({
         showSurface={prefs.showSurface}
         onShowSurfaceChange={(showSurface) => setPrefs({ showSurface })}
         isFullscreen={isFullscreen}
-        onToggleFullscreen={canFullscreen ? toggleFullscreen : undefined}
+        onToggleFullscreen={toggleFullscreen}
       />
       {/* Sizing lives on this wrapper: Leaflet adds its own classes to the map container,
           and a className React changes there (e.g. on entering fullscreen) would wipe them. */}
       <div className={`relative ${isFullscreen ? "min-h-0 flex-1" : className}`}>
         <div ref={containerRef} className="size-full" aria-label="Map of the route" />
-        <MapLegend
-          gradient={
-            measure && scale && lineMode !== "solid"
-              ? { title: measure.title, ramp: RAMPS[lineMode], low: measure.format(scale.low), high: measure.format(scale.high) }
-              : null
-          }
-          surfaceStatus={surface.status}
-          surfaceError={surface.error}
-        />
+        {showTouchHint && <MapTouchHint />}
       </div>
+      <MapLegend
+        gradient={
+          measure && scale && lineMode !== "solid"
+            ? { title: measure.title, ramp: RAMPS[lineMode], low: measure.format(scale.low), high: measure.format(scale.high) }
+            : null
+        }
+        surfaceStatus={surface.status}
+        surfaceError={surface.error}
+      />
     </div>
   );
 }

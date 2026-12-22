@@ -68,6 +68,17 @@ export function sportTypeLabel(sportType: string): string {
 export const matchesSportTypes = (sportType: string, chosen: ReadonlySet<string>): boolean =>
   chosen.size === 0 || chosen.has(sportType);
 
+/** A filter of chosen sport types in a few words: whole groups by their name, else each type. */
+export function chosenSportsLabel(present: readonly string[], chosen: ReadonlySet<string>): string {
+  if (chosen.size === 0) return "All sports";
+  const labels = (Object.keys(GROUPS) as SportGroupId[]).flatMap((group) => {
+    const picked = [...chosen].filter((type) => groupOfType(type) === group);
+    const whole = present.every((type) => groupOfType(type) !== group || chosen.has(type));
+    return picked.length === 0 ? [] : whole ? [GROUPS[group].label] : picked.map(sportTypeLabel);
+  });
+  return labels.length > 2 ? `${labels.length} sports` : labels.join(", ");
+}
+
 // "TrailRun" -> "Trail run"
 export function sportLabel(activity: Activity): string {
   const raw = (activity.sport_type ?? activity.type ?? "Activity").replace(

@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from "react";
-import { niceTicks } from "../../utils/chartTicks";
+import { labelStep, niceTicks } from "../../utils/chartTicks";
+import { useChartPointer } from "../../hooks/useChartPointer";
 import { useElementWidth } from "../../hooks/useElementWidth";
+import ChartTooltip from "../molecules/ChartTooltip";
 
 const PAD_LEFT = 60;
 const PAD_RIGHT = 8;
@@ -60,10 +62,20 @@ export default function StackedBarChart({
   const y = (v: number) => baseline - (v / yMax) * plotH;
   const colW = n > 0 ? plotW / n : 0;
   const barW = Math.max(1, colW - Math.max(1, Math.min(8, colW * 0.25)));
+  const labelledEvery = labelStep(labels, colW, labelEvery);
   const tooltipX = hovered !== null ? PAD_LEFT + (hovered + 0.5) * colW : 0;
 
+  const pointer = useChartPointer(
+    wrapRef,
+    (x) => {
+      const i = Math.floor((x - PAD_LEFT) / colW);
+      if (i >= 0 && i < n) setHovered(i);
+    },
+    () => setHovered(null)
+  );
+
   return (
-    <div ref={wrapRef} className="relative w-full" style={{ height }} onPointerLeave={() => setHovered(null)}>
+    <div ref={wrapRef} className="relative w-full touch-pan-y touch-pinch-zoom" style={{ height }} {...pointer}>
       {width > 0 && (
         <svg width={width} height={height} className="block select-none" aria-hidden="true">
           {ticks.map((t) => (
@@ -92,21 +104,11 @@ export default function StackedBarChart({
                   const gap = k > 0 ? Math.min(SEGMENT_GAP, h / 2) : 0;
                   return <rect key={s.id} x={x} y={top} width={barW} height={Math.max(0.5, h - gap)} fill={s.color} rx={k === visible.length - 1 ? Math.min(3, barW / 2) : 0} />;
                 })}
-                {i % labelEvery === 0 && (
+                {i % labelledEvery === 0 && (
                   <text x={PAD_LEFT + (i + 0.5) * colW} y={baseline + 17} textAnchor="middle" className="num fill-mute text-xs">
                     {label}
                   </text>
                 )}
-                <rect
-                  x={PAD_LEFT + i * colW}
-                  y={0}
-                  width={colW}
-                  height={height}
-                  fill="transparent"
-                  style={{ pointerEvents: "all" }}
-                  onPointerEnter={() => setHovered(i)}
-                  onPointerDown={() => setHovered(i)}
-                />
               </g>
             );
           })}
@@ -116,13 +118,7 @@ export default function StackedBarChart({
       )}
 
       {hovered !== null && (
-        <div
-          className="pointer-events-none absolute top-0 z-10 min-w-48 rounded-md border border-line bg-chalk px-3 py-2 text-sm shadow-md"
-          style={{
-            left: tooltipX,
-            transform: tooltipX > width / 2 ? "translateX(calc(-100% - 10px))" : "translateX(10px)",
-          }}
-        >
+        <ChartTooltip x={tooltipX} width={width} className="min-w-48">
           <p className="mb-1 font-semibold">{titles[hovered]}</p>
           {/* Top of the stack first, matching what's seen on the bar. */}
           {[...series].reverse().filter((s) => (s.values[hovered] ?? 0) > 0).map((s) => (
@@ -135,7 +131,7 @@ export default function StackedBarChart({
           <p className="mt-1 flex border-t border-line pt-1 font-semibold">
             Total<span className="num ml-auto pl-3">{format(totals[hovered]!)}</span>
           </p>
-        </div>
+        </ChartTooltip>
       )}
     </div>
   );
